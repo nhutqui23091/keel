@@ -1,13 +1,13 @@
 // Player controls for KEEL: pointer-lock FPS, movement, collision, interaction.
 import * as THREE from '../vendor/three.module.min.js';
 import { BLOCK, BLOCKS, isSolid, hardnessOf } from './block-types.js';
-import { markDirty } from './keel-balance.js';
+import { markDirty, steadyTiltDeg } from './keel-balance.js';
 
 const HOTBAR_BLOCKS = [BLOCK.BASALT, BLOCK.STONE, BLOCK.DRIFTWOOD, BLOCK.MOSS, BLOCK.SAND, BLOCK.BRASS, BLOCK.LANTERN, BLOCK.CORAL];
 
 function makeRng() { return Math.random; }
 
-export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, getSeaLevel }) {
+export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, getSeaLevel, getTargetHeight, onWin }) {
   const keys = new Set();
   let locked = false;
   let yaw = 0, pitch = 0;
@@ -34,6 +34,10 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   const cross = document.createElement('div');
   cross.style.cssText = 'position:fixed;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #fff;border-radius:50%;pointer-events:none;z-index:5;mix-blend-mode:difference;';
   document.body.appendChild(cross);
+
+  const ghost = document.createElement('div');
+  ghost.style.cssText = 'position:fixed;left:50%;top:50%;margin:-28px 0 0 14px;font:12px monospace;pointer-events:none;z-index:7;text-shadow:0 1px 2px #000;';
+  document.body.appendChild(ghost);
 
   // hotbar
   const hotbar = document.createElement('div');
@@ -203,6 +207,9 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     markDirty(world);
     inventory[selectedSlot]--;
     updateHotbar();
+    if (id === BLOCK.LANTERN && getTargetHeight && onWin && ny >= getTargetHeight()) {
+      onWin();
+    }
   }
 
   function respawn() {
@@ -310,6 +317,9 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       // mining progress
       if (mining) {
         const type = world.blocks.get(`${hit.x},${hit.y},${hit.z}`);
+        const seaLevel = getSeaLevel ? getSeaLevel() : -2;
+        if (hit.y < seaLevel) { mineProgress = 0; mineTarget = null; }
+        else {
         const h = hardnessOf(type) || 1;
         if (mineTarget && (mineTarget.x !== hit.x || mineTarget.y !== hit.y || mineTarget.z !== hit.z)) {
           mineProgress = 0;
@@ -328,6 +338,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
           mineProgress = 0;
           mineTarget = null;
         }
+        }
       } else {
         mineProgress = 0;
       }
@@ -335,6 +346,23 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       outline.visible = false;
       mineProgress = 0;
       mineTarget = null;
+    }
+
+    // ghost preview of tilt change if placed
+    const id = HOTBAR_BLOCKS[selectedSlot];
+    if (locked && inventory[selectedSlot] > 0 && hit && id) {
+      const px = hit.x + hit.normal.x;
+      const py = hit.y + hit.normal.y;
+      const pz = hit.z + hit.normal.z;
+      const localPos = toLocal(position.clone());
+      const cur = steadyTiltDeg(world, { playerLocal: localPos, driftX: 0, driftZ: 0 });
+      const proj = steadyTiltDeg(world, { playerLocal: localPos, driftX: 0, driftZ: 0 }, [{ x: px, y: py, z: pz, type: id }]);
+      const delta = proj - cur;
+      ghost.style.display = 'block';
+      ghost.textContent = `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}°`;
+      ghost.style.color = delta < 0 ? '#2ecc71' : '#e74c3c';
+    } else {
+      ghost.style.display = 'none';
     }
 
     updateHotbar();

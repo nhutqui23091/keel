@@ -109,7 +109,7 @@ export function createChunkMesher(world) {
   const { tex, emTex } = buildAtlas();
   const material = new THREE.MeshStandardMaterial({
     map: tex, emissiveMap: emTex, emissive: 0xffffff, emissiveIntensity: 0.7,
-    roughness: 0.85, metalness: 0.05,
+    roughness: 0.85, metalness: 0.05, vertexColors: true,
   });
 
   const chunks = new Map();
@@ -128,8 +128,10 @@ export function createChunkMesher(world) {
     const positions = [];
     const normals = [];
     const uvs = [];
+    const colors = [];
     const indices = [];
     let vi = 0;
+    const seaLevel = (world.seaLevel !== undefined) ? world.seaLevel : -2;
 
     const x0 = cx * CHUNK, z0 = cz * CHUNK;
     const x1 = x0 + CHUNK, z1 = z0 + CHUNK;
@@ -147,6 +149,8 @@ export function createChunkMesher(world) {
           const tile = type;
           const u0 = tile / TILES;
           const u1 = (tile + 1) / TILES;
+          const drowned = y < seaLevel;
+          const cf = drowned ? 0.45 : 1.0;
           for (const face of FACES) {
             const [dx, dy, dz] = face.dir;
             const nx = x + dx, ny = y + dy, nz = z + dz;
@@ -160,6 +164,7 @@ export function createChunkMesher(world) {
               const u = u0 + (u1 - u0) * uu;
               const v = vv;
               uvs.push(u, v);
+              colors.push(cf, cf, cf);
             }
             indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
             vi += 4;
@@ -173,6 +178,7 @@ export function createChunkMesher(world) {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
       geo.setIndex(indices);
     }
     geo.computeBoundingSphere();

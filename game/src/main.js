@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { generateIsland } from './world-gen.js';
 import { createChunkMesher } from './chunk-mesher.js';
 import { createPlayerControls } from './player-controls.js';
-import { updateTilt, checkCapsize } from './keel-balance.js';
+import { updateTilt, checkCapsize, shedLooseBlock, resetKeel } from './keel-balance.js';
 import { createDiveTide } from './dive-tide.js';
 import { createHud } from './hud.js';
 import { createAudio } from './audio-synth.js';
@@ -54,6 +54,7 @@ const mesher = createChunkMesher(world);
 mesher.buildAll();
 const islandRoot = mesher.group;
 scene.add(islandRoot);
+world.seaLevel = -2;
 
 // ocean with waves
 const seaSeg = 80;
@@ -70,13 +71,111 @@ const tide = createDiveTide();
 const hud = createHud();
 const audio = createAudio();
 const screens = createScreens();
-screens.show('<h1>KEEL</h1><p>Click to lock mouse. WASD move, Space jump, Shift sprint. LMB mine, RMB place. 1-8 hotbar.</p>');
 
-const player = createPlayerControls({ camera, canvas, world, islandRoot, mesher, getSeaLevel: () => tide.seaLevel });
+// score UI
+const scoreEl = document.createElement('div');
+scoreEl.style.cssText = 'position:fixed;top:12px;right:12px;color:#fff;font:18px/1.2 monospace;text-shadow:0 1px 2px #000;background:rgba(0,0,0,0.35);padding:6px 10px;border-radius:6px;z-index:6;min-width:120px;text-align:right;';
+document.body.appendChild(scoreEl);
+const bestEl = document.createElement('div');
+bestEl.style.cssText = 'position:fixed;top:46px;right:12px;color:#ffd27f;font:12px monospace;text-shadow:0 1px 2px #000;z-index:6;';
+document.body.appendChild(bestEl);
+
+// banner
+const banner = document.createElement('div');
+banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);color:#fff;font:28px/1.2 sans-serif;text-shadow:0 2px 4px #000;z-index:8;pointer-events:none;display:none;';
+document.body.appendChild(banner);
+
+// golden beam goal
+const beamGeo = new THREE.CylinderGeometry(0.5, 0.5, 24, 16, 1, true);
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+const beam = new THREE.Mesh(beamGeo, beamMat);
+scene.add(beam);
+const ringGeo = new THREE.TorusGeometry(6, 0.35, 12, 48);
+const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.6 });
+const ring = new THREE.Mesh(ringGeo, ringMat);
+ring.rotation.x = Math.PI / 2;
+scene.add(ring);
+
+const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', GAMEOVER: 'gameover', WIN: 'win' };
+let gameState = STATE.TITLE;
+
+let score = 0;
+let best = +localStorage.getItem('keel_best') || 0;
+let scoreTimer = 0;
+let lastSeaFloor = Math.floor(world.seaLevel);
+
+function updateScoreUI() {
+  scoreEl.textContent = `Score: ${Math.floor(score)}`;
+  bestEl.textContent = `Best: ${best}`;
+}
+updateScoreUI();
+
+function showPopup(text) {
+  const p = document.createElement('div');
+  p.textContent = text;
+  p.style.cssText = 'position:fixed;right:12px;top:80px;color:#7fff7f;font:16px monospace;text-shadow:0 1px 2px #000;z-index:7;pointer-events:none;';
+  document.body.appendChild(p);
+  let y = 80;
+  const iv = setInterval(() => {
+    y -= 1.2;
+    p.style.top = y + 'px';
+    p.style.opacity = String(Math.max(0, 1 - (80 - y) / 60));
+    if (y < 20) { clearInterval(iv); p.remove(); }
+  }, 16);
+}
+
+const player = createPlayerControls({
+  camera, canvas, world, islandRoot, mesher,
+  getSeaLevel: () => tide.seaLevel,
+  getTargetHeight: () => tide.seaLevel + 24,
+  onWin: () => { if (gameState === STATE.PLAYING) winGame(); },
+});
+
+screens.show('<h1>KEEL</h1><p>Click to start. WASD move, Space jump, Shift sprint. LMB mine, RMB place. 1-8 hotbar.</p>');
 
 let last = performance.now();
-let started = false;
-window.addEventListener('click', () => { if (!started) { started = true; audio.resume(); screens.hide(); } });
+let t = 0;
+let frame = 0;
+let shedTimer = 0;
+let lastElapsed = 0;
+
+function winGame() {
+  const timeBonus = Math.max(100, 2000 - Math.floor(lastElapsed * 5));
+  score += timeBonus;
+  showPopup('+' + timeBonus);
+  if (score > best) { best = Math.floor(score); localStorage.setItem('keel_best', String(best)); }
+  gameState = STATE.WIN;
+  screens.show(`<h1>YOU WIN</h1><p>Score: ${Math.floor(score)} (best ${best})</p><p>Press R to restart.</p>`);
+  updateScoreUI();
+}
+
+function restart() {
+  location.href = location.pathname + '?seed=' + Math.floor(Math.random() * 1e9);
+}
+
+window.addEventListener('keydown', e => {
+  if (e.code === 'Escape') {
+    if (gameState === STATE.PLAYING) {
+      gameState = STATE.PAUSED;
+      screens.show('<h1>PAUSED</h1><p>Press Escape to resume.</p>');
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else if (gameState === STATE.PAUSED) {
+      gameState = STATE.PLAYING;
+      screens.hide();
+    }
+  }
+  if (e.code === 'KeyR' && (gameState === STATE.GAMEOVER || gameState === STATE.WIN || gameState === STATE.PAUSED)) {
+    restart();
+  }
+});
+
+window.addEventListener('click', () => {
+  if (gameState === STATE.TITLE) {
+    gameState = STATE.PLAYING;
+    audio.resume();
+    screens.hide();
+  }
+});
 
 function maxHeight() {
   let m = 0;
@@ -84,8 +183,6 @@ function maxHeight() {
   return m;
 }
 
-let t = 0;
-let frame = 0;
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
@@ -101,18 +198,62 @@ function loop(now) {
   if (frame % 4 === 0) seaGeo.computeVertexNormals();
   frame++;
 
-  if (started) {
+  if (gameState === STATE.PLAYING) {
     const td = tide.update(dt);
+    lastElapsed = td.elapsed;
+    if (td.horn) audio.dive();
+    if (td.warning) { banner.style.display = 'block'; banner.textContent = `DIVE IN ${Math.ceil(td.bannerCountdown)}`; }
+    else banner.style.display = 'none';
+
+    const prevFloor = lastSeaFloor;
+    world.seaLevel = td.seaLevel;
     sea.position.y = td.seaLevel + Math.sin(t * 0.5) * 0.1;
-    const { tiltDeg } = updateTilt(world, islandRoot, dt);
+    lastSeaFloor = Math.floor(world.seaLevel);
+    if (lastSeaFloor !== prevFloor) mesher.buildAll();
+
+    const pLocal = islandRoot.worldToLocal(player.position.clone());
+    const { tiltDeg } = updateTilt(world, islandRoot, dt, { playerLocal: pLocal, driftX: td.driftX, driftZ: td.driftZ });
+
+    // creak + sway
     if (tiltDeg > 15 && Math.random() < 0.02) audio.creak();
-    if (checkCapsize(tiltDeg)) {
-      screens.show('<h1>CAPSIZED</h1><p>Refresh to retry.</p>');
-      started = false;
+    if (tiltDeg > 18) {
+      shedTimer += dt;
+      if (shedTimer >= 2) { shedTimer = 0; shedLooseBlock(world, mesher, audio); }
+    } else {
+      shedTimer = 0;
     }
+
+    if (tiltDeg > 18) {
+      camera.rotation.z = Math.sin(t * 4) * 0.03 * ((tiltDeg - 18) / 7);
+    } else {
+      camera.rotation.z = 0;
+    }
+
+    if (checkCapsize(tiltDeg, dt)) {
+      gameState = STATE.GAMEOVER;
+      screens.show(`<h1>CAPSIZED</h1><p>Score: ${Math.floor(score)}</p><p>Press R to restart.</p>`);
+    }
+
     hud.update({ tiltDeg, dives: td.dives, seaLevel: td.seaLevel, height: maxHeight() });
+
+    // score
+    scoreTimer += dt;
+    if (scoreTimer >= 1) {
+      scoreTimer -= 1;
+      const add = maxHeight() + (tiltDeg < 10 ? 10 : 0);
+      score += add;
+      showPopup('+' + add);
+      updateScoreUI();
+    }
+
     player.update(dt);
   }
+
+  // golden beam position
+  const targetH = tide.seaLevel + 24;
+  beam.position.set(0, tide.seaLevel + 12, 0);
+  ring.position.set(0, targetH, 0);
+
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
