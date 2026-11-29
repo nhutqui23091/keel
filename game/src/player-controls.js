@@ -34,7 +34,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   let inWater = false;
 
   const inventory = new Array(HOTBAR_BLOCKS.length).fill(0);
-  inventory[0] = 12; inventory[1] = 12; inventory[2] = 12; inventory[3] = 12; inventory[6] = 3;
+  inventory[0] = 12; inventory[1] = 12; inventory[2] = 12; inventory[3] = 12; inventory[4] = 4; inventory[6] = 3;
   let selectedSlot = 0;
   let mining = false;
   let mineTarget = null;
@@ -245,7 +245,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   lockHint.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:rgba(8,16,28,0.38);color:#fff;font:24px sans-serif;text-shadow:0 2px 6px #000;z-index:9;cursor:pointer;text-align:center;';
   lockHint.innerHTML = '<div>Click to play</div><div style="font:12px monospace;opacity:0.85;">mouse look - WASD to move</div>';
   document.body.appendChild(lockHint);
-  let clickHintEnabled = true;
+  let clickHintEnabled = false;
   function syncLockHint() {
     lockHint.style.display = (clickHintEnabled && showClickHint && !locked) ? 'flex' : 'none';
   }
