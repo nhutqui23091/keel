@@ -161,7 +161,9 @@ function dossierRefusals(dir: string, root: 'game' | 'app', caps: DossierCaps): 
   return found;
 }
 
-/** What main.ts prints on stderr when buildDossier refuses: every refusal dossierRefusals finds, then buildDossier's own words. */
+/**
+ * What main.ts prints on stderr when buildDossier refuses: every refusal dossierRefusals finds, then buildDossier's own words.
+ */
 function refusalReport(dir: string, root: 'game' | 'app', caps: DossierCaps, err: Error): string {
   let found: string[] = [];
   try {

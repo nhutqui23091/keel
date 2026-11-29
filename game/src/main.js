@@ -95,8 +95,10 @@ banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50
 document.body.appendChild(banner);
 
 // golden beam goal
-const beamGeo = new THREE.CylinderGeometry(0.5, 0.5, 24, 16, 1, true);
-const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+const beamGeo = new THREE.CylinderGeometry(1.3, 1.3, 52, 16, 1, true);
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
+const beamLight = new THREE.PointLight(0xffd700, 3, 60);
+scene.add(beamLight);
 const beam = new THREE.Mesh(beamGeo, beamMat);
 scene.add(beam);
 const ringGeo = new THREE.TorusGeometry(6, 0.35, 12, 48);
@@ -114,23 +116,23 @@ scene.add(waveRing);
 
 // creature: voxel head and tail at island ends
 const creature = new THREE.Group();
-const headGeo = new THREE.BoxGeometry(3, 2.5, 3);
-const headMat = new THREE.MeshStandardMaterial({ color: 0x5a7a6a, roughness: 0.8 });
+const headGeo = new THREE.BoxGeometry(8, 6, 8);
+const headMat = new THREE.MeshStandardMaterial({ color: 0x3fa07f, roughness: 0.7, emissive: 0x1f5040 });
 const head = new THREE.Mesh(headGeo, headMat);
-head.position.set(26, 2, 0);
+head.position.set(28, 4, 0);
 creature.add(head);
-const eyeGeo = new THREE.BoxGeometry(0.4, 0.4, 0.2);
-const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffee88 });
+const eyeGeo = new THREE.BoxGeometry(1.6, 1.6, 0.5);
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffee55 });
 const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-eyeL.position.set(27.6, 2.6, 0.7);
+eyeL.position.set(31.5, 5, 1.8);
 creature.add(eyeL);
 const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-eyeR.position.set(27.6, 2.6, -0.7);
+eyeR.position.set(31.5, 5, -1.8);
 creature.add(eyeR);
-const tailGeo = new THREE.BoxGeometry(4, 1.2, 1.2);
-const tailMat = new THREE.MeshStandardMaterial({ color: 0x4a6a5a, roughness: 0.8 });
+const tailGeo = new THREE.BoxGeometry(7, 1.8, 1.8);
+const tailMat = new THREE.MeshStandardMaterial({ color: 0x2f7055, roughness: 0.8 });
 const tail = new THREE.Mesh(tailGeo, tailMat);
-tail.position.set(-26, 1, 0);
+tail.position.set(-28, 1, 0);
 creature.add(tail);
 scene.add(creature);
 
@@ -186,36 +188,35 @@ screens.show(`<h1 class='keel-logo'>KEEL</h1><p class='keel-tag'>Build high. Sta
 // screenshot scenes
 window.__shotReady = false;
 if (shotParam) {
-  // build a half-built spire for cover/balance shots
+  // fixed seeded scenes
   if (shotParam === '1' || shotParam === '2') {
     const gh = (world.heights && world.heights.get('0,0')) || 8;
-    for (let y = gh; y <= gh + 9; y++) {
-      world.blocks.set(`0,${y},0`, (y === gh + 9) ? BLOCK.LANTERN : BLOCK.STONE);
-    }
-    if (shotParam === '2') {
-      world.blocks.set(`-8,${gh + 2},0`, BLOCK.BASALT);
+    for (let y = gh; y <= gh + 12; y++) {
+      world.blocks.set(`0,${y},0`, (y === gh + 12) ? BLOCK.LANTERN : BLOCK.STONE);
     }
     mesher.buildAll();
     forceTilt(15);
   }
   if (shotParam === '1') {
     screens.hide();
-    camera.position.set(24, spawnH + 8, 18);
+    camera.position.set(28, spawnH + 10, 24);
     camera.lookAt(0, spawnH + 4, 0);
     gameState = STATE.PLAYING;
     player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
   }
   if (shotParam === '2') {
     screens.hide();
-    camera.position.set(18, spawnH + 6, 12);
-    camera.lookAt(-4, spawnH + 4, 0);
+    forceTilt(15);
+    camera.position.set(22, spawnH + 8, 18);
+    camera.lookAt(0, spawnH + 2, 0);
     gameState = STATE.PLAYING;
+    setTimeout(() => { if (window.tide) window.tide.forceDive(); }, 200);
   }
   if (shotParam === '3') {
     screens.hide();
-    gameState = STATE.PLAYING;
-    // trigger dive shortly
-    setTimeout(() => { if (window.tide) window.tide.forceDive(); }, 200);
+    forceTilt(35);
+    gameState = STATE.GAMEOVER;
+    screens.show(`<h1>CAPSIZED</h1><p>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}°<br/>Time: ${Math.floor(lastElapsed)}s<br/>Score: ${Math.floor(score)}<br/>Best: ${best}</p><p>Press R to restart.</p>`);
   }
   if (shotParam === '4') {
     gameState = STATE.TITLE;
@@ -326,6 +327,9 @@ function loop(now) {
   const blink = Math.sin(t * 0.7) > 0.95;
   eyeL.scale.y = blink ? 0.2 : 1;
   eyeR.scale.y = blink ? 0.2 : 1;
+  // creature dives with the tide
+  if (world.seaLevel > -1.5) { head.position.y = world.seaLevel - 1; tail.position.y = world.seaLevel - 2; }
+  else { head.position.y = 4; tail.position.y = 1; }
 
   if (gameState === STATE.PLAYING) {
     const td = tide.update(dt);
@@ -396,21 +400,17 @@ function loop(now) {
       updateScoreUI();
     }
 
-    if (!shotParam) {
-      player.update(dt);
-      updateTutorial();
-    } else {
-      // fixed cameras for screenshots
-      if (shotParam === '1') {
-        camera.position.set(26, spawnH + 9, 20);
-        camera.lookAt(0, spawnH + 4, 0);
-      } else if (shotParam === '2') {
-        camera.position.set(20, spawnH + 7, 14);
-        camera.lookAt(-2, spawnH + 4, 0);
-      } else if (shotParam === '3') {
-        camera.position.set(22, spawnH + 8, 16);
-        camera.lookAt(0, spawnH + 2, 0);
-      }
+    player.update(dt);
+    if (!shotParam) updateTutorial();
+    if (shotParam === '1') {
+      camera.position.set(28, spawnH + 10, 24);
+      camera.lookAt(0, spawnH + 4, 0);
+    } else if (shotParam === '2') {
+      camera.position.set(22, spawnH + 8, 18);
+      camera.lookAt(0, spawnH + 2, 0);
+    } else if (shotParam === '3') {
+      camera.position.set(22, spawnH + 8, 18);
+      camera.lookAt(0, spawnH + 2, 0);
     }
   }
 
@@ -434,7 +434,8 @@ function loop(now) {
 
   // golden beam
   const targetH = tide.seaLevel + 24;
-  beam.position.set(0, tide.seaLevel + 12, 0);
+  beam.position.set(0, tide.seaLevel + 26, 0);
+  beamLight.position.set(0, tide.seaLevel + 2, 0);
   ring.position.set(0, targetH, 0);
 
   if (gameState === STATE.TITLE) {
@@ -446,12 +447,8 @@ function loop(now) {
   renderer.render(scene, camera);
 
   if (shotParam && !window.__shotReady && !window.__shotTimer) {
-    const delay = (shotParam === '3') ? 1200 : 900;
+    const delay = shotParam === '2' ? 2200 : 1000;
     window.__shotTimer = setTimeout(() => { window.__shotReady = true; }, delay);
-    if (shotParam === '3') {
-      // ensure dive triggered
-      setTimeout(() => { if (window.tide) window.tide.forceDive(); }, 100);
-    }
   }
   requestAnimationFrame(loop);
 }
