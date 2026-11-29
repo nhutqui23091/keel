@@ -22,6 +22,10 @@ export function createDiveTide() {
   let driftTimer = 2;
 
   return {
+    get seaLevel() { return seaLevel; },
+    get dives() { return dives; },
+    get diving() { return diving; },
+    get elapsed() { return elapsed; },
     update(dt) {
       elapsed += dt;
       hornJustFired = false;

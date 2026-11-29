@@ -18,7 +18,7 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x9a7ab0, 0.014);
+scene.fog = new THREE.FogExp2(0x9a7ab0, 0.007);
 
 // dusk sky gradient
 const skyCanvas = document.createElement('canvas');
@@ -95,9 +95,9 @@ banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50
 document.body.appendChild(banner);
 
 // golden beam goal
-const beamGeo = new THREE.CylinderGeometry(1.8, 1.8, 80, 20, 1, true);
+const beamGeo = new THREE.CylinderGeometry(2.4, 2.4, 56, 24, 1, true);
 const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
-const beamCoreGeo = new THREE.CylinderGeometry(0.7, 0.7, 80, 16, 1, true);
+const beamCoreGeo = new THREE.CylinderGeometry(0.9, 0.9, 56, 16, 1, true);
 const beamCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0.96, side: THREE.DoubleSide });
 const beamCore = new THREE.Mesh(beamCoreGeo, beamCoreMat);
 scene.add(beamCore);
@@ -112,32 +112,89 @@ ring.rotation.x = Math.PI / 2;
 scene.add(ring);
 
 // wave ring for dives
-const waveGeo = new THREE.TorusGeometry(1, 0.6, 8, 64);
+const waveGeo = new THREE.TorusGeometry(1, 0.05, 8, 128);
 const waveMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0 });
 const waveRing = new THREE.Mesh(waveGeo, waveMat);
 waveRing.rotation.x = Math.PI / 2;
 scene.add(waveRing);
 
-// creature: big voxel head with glowing eye at one end, tail at the other
+// creature: recognisable voxel head (snout + big glowing eye) at one end, tail at the other
 const creature = new THREE.Group();
-const headGeo = new THREE.BoxGeometry(12, 10, 12);
-const headMat = new THREE.MeshStandardMaterial({ color: 0x3fa07f, roughness: 0.7, emissive: 0x1f5040, emissiveIntensity: 0.7 });
-const head = new THREE.Mesh(headGeo, headMat);
+// pixel-noise skin texture so the creature is not one flat slab
+const skinCanvas = document.createElement('canvas');
+skinCanvas.width = 32; skinCanvas.height = 32;
+const sk = skinCanvas.getContext('2d');
+for (let y = 0; y < 32; y++) {
+  for (let x = 0; x < 32; x++) {
+    const v = 0.7 + Math.random() * 0.3;
+    const band = (y % 8 < 2) ? 0.72 : 1.0;
+    const r = Math.round(58 * v * band), g = Math.round(196 * v * band), b = Math.round(146 * v * band);
+    sk.fillStyle = `rgb(${r},${g},${b})`;
+    sk.fillRect(x, y, 1, 1);
+  }
+}
+const skinTex = new THREE.CanvasTexture(skinCanvas);
+skinTex.magFilter = THREE.NearestFilter;
+skinTex.minFilter = THREE.NearestFilter;
+skinTex.colorSpace = THREE.SRGBColorSpace;
+const skinMat = new THREE.MeshStandardMaterial({ map: skinTex, color: 0xffffff, roughness: 0.8, emissive: 0x2f7a58, emissiveIntensity: 0.55 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x163025, roughness: 0.95 });
+
+// cranium, brow ridge, snout, jaw: stacked voxel boxes
+const headGeo = new THREE.BoxGeometry(10, 8, 10);
+const head = new THREE.Mesh(headGeo, skinMat);
 head.position.set(28, 8, 0);
 creature.add(head);
-const eyeGeo = new THREE.BoxGeometry(3.2, 3.2, 1.0);
-const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffee55 });
+const browGeo = new THREE.BoxGeometry(1.4, 2.0, 10.2);
+const brow = new THREE.Mesh(browGeo, darkMat);
+brow.position.set(33.2, 11.2, 0);
+creature.add(brow);
+const snoutGeo = new THREE.BoxGeometry(4, 3.4, 6);
+const snout = new THREE.Mesh(snoutGeo, skinMat);
+snout.position.set(34, 6, 0);
+creature.add(snout);
+const jawGeo = new THREE.BoxGeometry(4.2, 1.2, 6.2);
+const jaw = new THREE.Mesh(jawGeo, darkMat);
+jaw.position.set(34, 4, 0);
+creature.add(jaw);
+const nostrilGeo = new THREE.BoxGeometry(0.4, 0.9, 0.9);
+const nostrilL = new THREE.Mesh(nostrilGeo, darkMat);
+nostrilL.position.set(36.1, 7, 1.6);
+creature.add(nostrilL);
+const nostrilR = new THREE.Mesh(nostrilGeo, darkMat);
+nostrilR.position.set(36.1, 7, -1.6);
+creature.add(nostrilR);
+// one big glowing eye set in a dark socket on the front face
+const socketGeo = new THREE.BoxGeometry(1.6, 5.6, 5.6);
+const socket = new THREE.Mesh(socketGeo, darkMat);
+socket.position.set(33.2, 9.4, 0);
+creature.add(socket);
+const eyeGeo = new THREE.BoxGeometry(1.2, 4.4, 4.4);
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe93d });
 const eye = new THREE.Mesh(eyeGeo, eyeMat);
-eye.position.set(33.5, 8, 0);
+eye.position.set(33.9, 9.4, 0);
 creature.add(eye);
-const eyeLight = new THREE.PointLight(0xffee55, 3.5, 28);
-eyeLight.position.set(33.5, 8, 0);
+const pupilGeo = new THREE.BoxGeometry(0.6, 1.8, 1.8);
+const pupilMat = new THREE.MeshBasicMaterial({ color: 0x161616 });
+const pupil = new THREE.Mesh(pupilGeo, pupilMat);
+pupil.position.set(34.4, 9.4, 0);
+creature.add(pupil);
+const eyeLight = new THREE.PointLight(0xffdd44, 6.0, 32);
+eyeLight.position.set(35, 9.4, 0);
 creature.add(eyeLight);
-const tailGeo = new THREE.BoxGeometry(16, 2.4, 2.4);
-const tailMat = new THREE.MeshStandardMaterial({ color: 0x2f7055, roughness: 0.8 });
-const tail = new THREE.Mesh(tailGeo, tailMat);
-tail.position.set(-26, 2, 0);
+
+// tail: long ridge of shrinking boxes running to the opposite end
+const tailMat = skinMat;
+const tail = new THREE.Mesh(new THREE.BoxGeometry(16, 2.6, 2.6), tailMat);
+tail.position.set(-23, 4.5, 0);
 creature.add(tail);
+const tail2 = new THREE.Mesh(new THREE.BoxGeometry(12, 2.0, 2.0), tailMat);
+tail2.position.set(-35, 6, 0);
+creature.add(tail2);
+const finGeo = new THREE.BoxGeometry(1.4, 6.0, 6.0);
+const fin = new THREE.Mesh(finGeo, tailMat);
+fin.position.set(-44, 7, 0);
+creature.add(fin);
 scene.add(creature);
 
 const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', GAMEOVER: 'gameover', WIN: 'win' };
@@ -203,16 +260,16 @@ if (shotParam) {
   }
   if (shotParam === '1') {
     screens.hide();
-    camera.position.set(28, spawnH + 10, 24);
-    camera.lookAt(0, spawnH + 4, 0);
+    camera.position.set(52, 30, 26);
+    camera.lookAt(-2, 6, 0);
     gameState = STATE.PLAYING;
     player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
   }
   if (shotParam === '2') {
     screens.hide();
     forceTilt(15);
-    camera.position.set(0, 46, 4);
-    camera.lookAt(0, 0, 0);
+    camera.position.set(52, 34, 26);
+    camera.lookAt(-2, 4, 0);
     gameState = STATE.PLAYING;
     setTimeout(() => { if (window.tide) window.tide.forceDive(); }, 200);
   }
@@ -330,14 +387,22 @@ function loop(now) {
   frame++;
 
   // creature animation
-  head.rotation.y = Math.sin(t * 0.4) * 0.15;
-  tail.rotation.y = Math.sin(t * 0.5 + 1) * 0.2;
+  const nod = Math.sin(t * 0.4) * 0.15;
+  head.rotation.y = nod; snout.rotation.y = nod; brow.rotation.y = nod;
+  socket.rotation.y = nod; eye.rotation.y = nod; pupil.rotation.y = nod;
+  jaw.rotation.y = nod; nostrilL.rotation.y = nod; nostrilR.rotation.y = nod;
+  const swish = Math.sin(t * 0.5 + 1) * 0.2;
+  tail.rotation.y = swish; tail2.rotation.y = swish; fin.rotation.y = swish;
   // blinking eye
   const blink = Math.sin(t * 0.7) > 0.95;
   eye.scale.y = blink ? 0.2 : 1;
   // creature dives with the tide
-  if (world.seaLevel > -1.5) { head.position.y = world.seaLevel + 3; eye.position.y = world.seaLevel + 3; eyeLight.position.y = world.seaLevel + 3; tail.position.y = world.seaLevel - 1; }
-  else { head.position.y = 8; eye.position.y = 8; eyeLight.position.y = 8; tail.position.y = 2; }
+    const headLift = (world.seaLevel > -1.5) ? world.seaLevel - 5 : 0;
+  head.position.y = 8 + headLift; brow.position.y = 11.2 + headLift; snout.position.y = 6 + headLift;
+  jaw.position.y = 4 + headLift; socket.position.y = 9.4 + headLift; eye.position.y = 9.4 + headLift;
+  pupil.position.y = 9.4 + headLift; eyeLight.position.y = 9.4 + headLift;
+  nostrilL.position.y = 7 + headLift; nostrilR.position.y = 7 + headLift;
+  tail.position.y = 4.5 + headLift * 0.6; tail2.position.y = 6 + headLift * 0.6; fin.position.y = 7 + headLift * 0.6;
 
   if (gameState === STATE.PLAYING) {
     const td = tide.update(dt);
@@ -349,7 +414,7 @@ function loop(now) {
       banner.textContent = 'THE KEEL DIVES';
       diveBannerTimer = 4;
       shakeAmount = 0.6;
-      waveRing.scale.set(8, 8, 8);
+      waveRing.scale.set(24, 24, 24);
       waveMat.opacity = 1.0;
       waveRing.position.set(0, td.seaLevel, 0);
     }
@@ -411,11 +476,11 @@ function loop(now) {
     player.update(dt);
     if (!shotParam) updateTutorial();
     if (shotParam === '1') {
-      camera.position.set(28, spawnH + 10, 24);
-      camera.lookAt(0, spawnH + 4, 0);
+      camera.position.set(52, 30, 26);
+      camera.lookAt(-2, 6, 0);
     } else if (shotParam === '2') {
-      camera.position.set(26, spawnH + 7, 20);
-      camera.lookAt(4, spawnH + 2, 0);
+      camera.position.set(52, 34, 26);
+      camera.lookAt(-2, 4, 0);
     } else if (shotParam === '3') {
       camera.position.set(22, spawnH + 8, 18);
       camera.lookAt(0, spawnH + 2, 0);
@@ -424,8 +489,8 @@ function loop(now) {
 
   // wave ring animation
   if (waveMat.opacity > 0) {
-    waveRing.scale.x += dt * 10;
-    waveRing.scale.z += dt * 10;
+    waveRing.scale.x += dt * 12;
+    waveRing.scale.z += dt * 12;
     waveMat.opacity = Math.max(0, waveMat.opacity - dt * 0.08);
     waveRing.position.y = tide.seaLevel + 0.2;
   }
@@ -442,8 +507,8 @@ function loop(now) {
 
   // golden beam
   const targetH = tide.seaLevel + 24;
-  beam.position.set(0, tide.seaLevel + 26, 0);
-  beamCore.position.set(0, tide.seaLevel + 26, 0);
+  beam.position.set(0, tide.seaLevel + 20, 0);
+  beamCore.position.set(0, tide.seaLevel + 20, 0);
   beamLight.position.set(0, tide.seaLevel + 2, 0);
   ring.position.set(0, targetH, 0);
 
@@ -456,7 +521,7 @@ function loop(now) {
   renderer.render(scene, camera);
 
   if (shotParam && !window.__shotReady && !window.__shotTimer) {
-    const delay = shotParam === '2' ? 1800 : 1000;
+    const delay = shotParam === '2' ? 2200 : 1000;
     window.__shotTimer = setTimeout(() => { window.__shotReady = true; }, delay);
   }
   requestAnimationFrame(loop);
@@ -469,6 +534,10 @@ if (__dbg || shotParam) {
   window.mesher = mesher;
   window.tide = tide;
   window.islandRoot = islandRoot;
+  window.beam = beam;
+  window.scene = scene;
+  window.camera = camera;
+  window.creature = creature;
 }
 if (__dbg) {
   window.breakBlockAt = (x, y, z) => player.breakBlockAt(x, y, z);
