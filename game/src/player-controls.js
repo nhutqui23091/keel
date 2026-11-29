@@ -193,14 +193,18 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   const slotEls = [];
   for (let i = 0; i < 8; i++) {
     const slot = document.createElement('div');
-    slot.style.cssText = 'width:52px;height:52px;border:2px solid #888;border-radius:6px;position:relative;background:rgba(255,255,255,0.08);display:flex;flex-direction:column;align-items:center;justify-content:center;font:10px monospace;color:#fff;';
+    slot.style.cssText = 'width:68px;height:64px;border:2px solid #888;border-radius:6px;position:relative;background:rgba(255,255,255,0.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:10px monospace;color:#fff;';
     const icon = document.createElement('div');
-    icon.style.cssText = 'width:24px;height:24px;border-radius:3px;margin-bottom:2px;';
-    const info = document.createElement('div');
-    info.style.cssText = 'font-size:9px;line-height:1;';
-    slot.appendChild(icon); slot.appendChild(info);
+    icon.style.cssText = 'width:18px;height:18px;border-radius:3px;border:1px solid rgba(0,0,0,0.45);';
+    const label = document.createElement('div');
+    label.style.cssText = 'font-size:10px;line-height:1;font-weight:bold;';
+    const countEl = document.createElement('div');
+    countEl.style.cssText = 'font-size:9px;line-height:1;';
+    const weightEl = document.createElement('div');
+    weightEl.style.cssText = 'font-size:9px;line-height:1;opacity:0.75;';
+    slot.append(icon, label, countEl, weightEl);
     hotbar.appendChild(slot);
-    slotEls.push({ slot, icon, info });
+    slotEls.push({ slot, icon, label, countEl, weightEl, blockId: -1, count: -1, weight: -1, sel: null });
   }
 
   function blockColor(id) {
@@ -212,10 +216,28 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       const id = HOTBAR_BLOCKS[i];
       const info = BLOCKS[id];
       const el = slotEls[i];
-      el.icon.style.background = blockColor(id);
-      el.info.textContent = `${inventory[i]} ⚖${info.weight}`;
-      el.slot.style.borderColor = (i === selectedSlot) ? '#ffd27f' : '#888';
-      el.slot.style.background = (i === selectedSlot) ? 'rgba(255,210,127,0.15)' : 'rgba(255,255,255,0.08)';
+      if (el.blockId !== id) {
+        el.blockId = id;
+        el.icon.style.background = blockColor(id);
+        el.label.textContent = info.name;
+      }
+      const n = inventory[i];
+      if (el.count !== n) {
+        el.count = n;
+        el.countEl.textContent = `x${n}`;
+        el.countEl.style.opacity = n > 0 ? '1' : '0.45';
+      }
+      if (el.weight !== info.weight) {
+        el.weight = info.weight;
+        el.weightEl.textContent = `weight ${info.weight}`;
+      }
+      const sel = (i === selectedSlot);
+      if (el.sel !== sel) {
+        el.sel = sel;
+        el.slot.style.borderColor = sel ? '#ffd27f' : '#888';
+        el.slot.style.background = sel ? 'rgba(255,210,127,0.22)' : 'rgba(255,255,255,0.08)';
+        el.slot.style.boxShadow = sel ? '0 0 10px rgba(255,210,127,0.65)' : 'none';
+      }
     }
   }
   updateHotbar();
