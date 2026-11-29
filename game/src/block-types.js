@@ -10,6 +10,7 @@ export const BLOCK = {
   BRASS: 6,
   LANTERN: 7,
   CORAL: 8,
+  LEAVES: 9,
 };
 
 // BLOCKS table: id, name, weight, hardness, colors (palette for the atlas), emissive.
@@ -18,11 +19,12 @@ export const BLOCKS = {
   [BLOCK.BASALT]: { id: 1, name: 'basalt', weight: 5, hardness: 4, colors: [0x2a2a32, 0x34343c, 0x1f1f26], emissive: 0 },
   [BLOCK.STONE]: { id: 2, name: 'stone', weight: 3, hardness: 3, colors: [0x7a7670, 0x8a8680, 0x6a6660], emissive: 0 },
   [BLOCK.DRIFTWOOD]: { id: 3, name: 'driftwood', weight: 2, hardness: 2, colors: [0x7a5230, 0x8b6240, 0x6a4220], emissive: 0 },
-  [BLOCK.MOSS]: { id: 4, name: 'moss', weight: 1, hardness: 1, colors: [0x4a6a38, 0x5a7a45, 0x3a5a2a], emissive: 0 },
+  [BLOCK.MOSS]: { id: 4, name: 'moss', weight: 1, hardness: 1, colors: [0x6a4a2a, 0x7a5a3a, 0x5a3a1a], emissive: 0 },
   [BLOCK.SAND]: { id: 5, name: 'sand', weight: 1, hardness: 1, colors: [0xd8c088, 0xe0c890, 0xc8b078], emissive: 0 },
   [BLOCK.BRASS]: { id: 6, name: 'brass', weight: 4, hardness: 4, colors: [0xb8860b, 0xd4a017, 0x9a7308], emissive: 0 },
   [BLOCK.LANTERN]: { id: 7, name: 'lantern', weight: 0, hardness: 2, colors: [0xffd27f, 0xffaa33, 0xffe0a0], emissive: 0xffaa33 },
   [BLOCK.CORAL]: { id: 8, name: 'coral', weight: 1, hardness: 1, colors: [0xff6b6b, 0xff8a8a, 0xe05555], emissive: 0 },
+  [BLOCK.LEAVES]: { id: 9, name: 'leaves', weight: 1, hardness: 1, colors: [0x2f8f6f, 0x3fa07f, 0x247055], emissive: 0 },
 };
 
 export function isSolid(type) { return type !== BLOCK.AIR && !!BLOCKS[type]; }

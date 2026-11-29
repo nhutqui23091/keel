@@ -4,7 +4,7 @@
 // player around.
 import * as THREE from '../vendor/three.module.min.js';
 import { BLOCK, BLOCKS, isSolid, hardnessOf } from './block-types.js';
-import { markDirty } from './keel-balance.js';
+import { markDirty, steadyTiltDeg } from './keel-balance.js';
 
 const HOTBAR_BLOCKS = [BLOCK.BASALT, BLOCK.STONE, BLOCK.DRIFTWOOD, BLOCK.MOSS, BLOCK.SAND, BLOCK.BRASS, BLOCK.LANTERN, BLOCK.CORAL];
 
@@ -402,15 +402,18 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       mineTarget = null;
     }
 
-    // ghost preview
+    // ghost preview of tilt change if placed
     const id = HOTBAR_BLOCKS[selectedSlot];
     if (inventory[selectedSlot] > 0 && hit && id) {
       const px = hit.x + hit.normal.x;
       const py = hit.y + hit.normal.y;
       const pz = hit.z + hit.normal.z;
+      const cur = steadyTiltDeg(world, { playerLocal: position.clone(), driftX: 0, driftZ: 0 });
+      const proj = steadyTiltDeg(world, { playerLocal: position.clone(), driftX: 0, driftZ: 0 }, [{ x: px, y: py, z: pz, type: id }]);
+      const delta = proj - cur;
       ghost.style.display = 'block';
-      ghost.textContent = `+${(BLOCKS[id].weight)}⚖`;
-      ghost.style.color = '#fff';
+      ghost.textContent = `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}°`;
+      ghost.style.color = delta < 0 ? '#2ecc71' : '#e74c3c';
     } else {
       ghost.style.display = 'none';
     }

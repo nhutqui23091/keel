@@ -1,5 +1,6 @@
 // KEEL entry point: lit 3D scene, generated island (chunked), ocean, sky, controls, loop.
 import * as THREE from '../vendor/three.module.min.js';
+import { BLOCK } from './block-types.js';
 import { generateIsland } from './world-gen.js';
 import { createChunkMesher } from './chunk-mesher.js';
 import { createPlayerControls } from './player-controls.js';
@@ -34,7 +35,8 @@ scene.background = skyTex;
 
 const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
-const seed = seedParam ? +seedParam : Math.floor(Math.random() * 1e9);
+const shotParam = params.get('shot');
+const seed = shotParam ? 12345 : (seedParam ? +seedParam : Math.floor(Math.random() * 1e9));
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 300);
 
@@ -177,9 +179,48 @@ const player = createPlayerControls({
 // spawn on island edge, raised, looking across island toward sea
 const spawnEdge = world.radius - 4;
 const spawnH = (world.heights && world.heights.get(`${spawnEdge},0`)) || 10;
-player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 2);
+player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
 
 screens.show(`<h1 class='keel-logo'>KEEL</h1><p class='keel-tag'>Build high. Stay balanced. Don't capsize.</p><div class='keel-rules'>⚖ weight → tilt → 💥 capsize</div><p class='keel-controls'>WASD move · Space jump · Shift sprint<br/>LMB mine (hold) · RMB place · 1-8 / wheel hotbar<br/>Esc pause</p><p class='keel-enter'>Press ENTER to start</p><p class='keel-best'>Best: ${best}</p>`);
+
+// screenshot scenes
+window.__shotReady = false;
+if (shotParam) {
+  // build a half-built spire for cover/balance shots
+  if (shotParam === '1' || shotParam === '2') {
+    const gh = (world.heights && world.heights.get('0,0')) || 8;
+    for (let y = gh; y <= gh + 9; y++) {
+      world.blocks.set(`0,${y},0`, (y === gh + 9) ? BLOCK.LANTERN : BLOCK.STONE);
+    }
+    if (shotParam === '2') {
+      world.blocks.set(`-8,${gh + 2},0`, BLOCK.BASALT);
+    }
+    mesher.buildAll();
+    forceTilt(15);
+  }
+  if (shotParam === '1') {
+    screens.hide();
+    camera.position.set(24, spawnH + 8, 18);
+    camera.lookAt(0, spawnH + 4, 0);
+    gameState = STATE.PLAYING;
+    player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
+  }
+  if (shotParam === '2') {
+    screens.hide();
+    camera.position.set(18, spawnH + 6, 12);
+    camera.lookAt(-4, spawnH + 4, 0);
+    gameState = STATE.PLAYING;
+  }
+  if (shotParam === '3') {
+    screens.hide();
+    gameState = STATE.PLAYING;
+    // trigger dive shortly
+    setTimeout(() => { if (window.tide) window.tide.forceDive(); }, 200);
+  }
+  if (shotParam === '4') {
+    gameState = STATE.TITLE;
+  }
+}
 
 let last = performance.now();
 let t = 0;
@@ -355,8 +396,22 @@ function loop(now) {
       updateScoreUI();
     }
 
-    player.update(dt);
-    updateTutorial();
+    if (!shotParam) {
+      player.update(dt);
+      updateTutorial();
+    } else {
+      // fixed cameras for screenshots
+      if (shotParam === '1') {
+        camera.position.set(26, spawnH + 9, 20);
+        camera.lookAt(0, spawnH + 4, 0);
+      } else if (shotParam === '2') {
+        camera.position.set(20, spawnH + 7, 14);
+        camera.lookAt(-2, spawnH + 4, 0);
+      } else if (shotParam === '3') {
+        camera.position.set(22, spawnH + 8, 16);
+        camera.lookAt(0, spawnH + 2, 0);
+      }
+    }
   }
 
   // wave ring animation
@@ -389,16 +444,27 @@ function loop(now) {
   }
 
   renderer.render(scene, camera);
+
+  if (shotParam && !window.__shotReady && !window.__shotTimer) {
+    const delay = (shotParam === '3') ? 1200 : 900;
+    window.__shotTimer = setTimeout(() => { window.__shotReady = true; }, delay);
+    if (shotParam === '3') {
+      // ensure dive triggered
+      setTimeout(() => { if (window.tide) window.tide.forceDive(); }, 100);
+    }
+  }
   requestAnimationFrame(loop);
 }
 
 const __dbg = new URLSearchParams(location.search).get('debug') === '1';
-if (__dbg) {
+if (__dbg || shotParam) {
   window.world = world;
   window.player = player;
   window.mesher = mesher;
   window.tide = tide;
   window.islandRoot = islandRoot;
+}
+if (__dbg) {
   window.breakBlockAt = (x, y, z) => player.breakBlockAt(x, y, z);
   window.placeBlockAt = (x, y, z, s) => player.placeBlockAt(x, y, z, s);
 }

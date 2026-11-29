@@ -20,7 +20,8 @@ function rngFor(seed) {
 function hexToRgb(hex) { return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]; }
 
 function topColorFor(id) {
-  if (id === BLOCK.MOSS) return [120, 195, 80];
+  if (id === BLOCK.MOSS) return [160, 215, 70];
+  if (id === BLOCK.LEAVES) return [60, 170, 120];
   if (id === BLOCK.SAND) return [225, 210, 140];
   const info = BLOCKS[id];
   const base = (info && info.colors && info.colors[0]) || 0x888888;

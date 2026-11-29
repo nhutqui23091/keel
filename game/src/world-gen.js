@@ -52,7 +52,7 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
       if (dist > 1) continue;
       const falloff = dist < 0.55 ? 1 : Math.max(0, 1 - (dist - 0.55) / 0.45);
       const n = fbm(noise, Math.abs(x) * 0.08, Math.abs(z) * 0.08, 5);
-      let h = Math.round(4 + 10 * falloff * (0.3 + 0.7 * n));
+      let h = Math.round(3 + 7 * falloff * (0.3 + 0.7 * n));
       h = Math.max(4, Math.min(14, h));
       heights.set(`${x},${z}`, h);
     }
@@ -121,7 +121,7 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
             const yy = topY + dy;
             if (yy < topY - 1) continue;
             const k = key(vx + dx, yy, vz + dz);
-            if (!blocks.has(k)) blocks.set(k, BLOCK.MOSS);
+            if (!blocks.has(k)) blocks.set(k, BLOCK.LEAVES);
           }
     }
   }

@@ -1,0 +1,28 @@
+import puppeteer from 'puppeteer-core';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const chrome = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const base = 'http://localhost:8123/';
+const outDir = 'screenshots';
+mkdirSync(outDir, { recursive: true });
+
+const shots = [
+  { shot: '1', file: '01-cover.png' },
+  { shot: '2', file: '02-balance.png' },
+  { shot: '3', file: '03-dive.png' },
+  { shot: '4', file: '04-title.png' },
+];
+
+const browser = await puppeteer.launch({ executablePath: chrome, headless: 'new', args: ['--no-sandbox','--disable-gpu'] });
+for (const s of shots) {
+  const page = await browser.newPage();
+  await page.setViewport({ width: 1280, height: 720 });
+  await page.goto(`${base}?shot=${s.shot}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__shotReady === true, { timeout: 15000 });
+  await new Promise(r => setTimeout(r, 400));
+  await page.screenshot({ path: join(outDir, s.file) });
+  console.log('saved', s.file);
+  await page.close();
+}
+await browser.close();
