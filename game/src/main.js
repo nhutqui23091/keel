@@ -95,9 +95,13 @@ banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50
 document.body.appendChild(banner);
 
 // golden beam goal
-const beamGeo = new THREE.CylinderGeometry(1.3, 1.3, 52, 16, 1, true);
-const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
-const beamLight = new THREE.PointLight(0xffd700, 3, 60);
+const beamGeo = new THREE.CylinderGeometry(1.8, 1.8, 80, 20, 1, true);
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+const beamCoreGeo = new THREE.CylinderGeometry(0.7, 0.7, 80, 16, 1, true);
+const beamCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0.96, side: THREE.DoubleSide });
+const beamCore = new THREE.Mesh(beamCoreGeo, beamCoreMat);
+scene.add(beamCore);
+const beamLight = new THREE.PointLight(0xffd700, 6, 90);
 scene.add(beamLight);
 const beam = new THREE.Mesh(beamGeo, beamMat);
 scene.add(beam);
@@ -114,25 +118,25 @@ const waveRing = new THREE.Mesh(waveGeo, waveMat);
 waveRing.rotation.x = Math.PI / 2;
 scene.add(waveRing);
 
-// creature: voxel head and tail at island ends
+// creature: big voxel head with glowing eye at one end, tail at the other
 const creature = new THREE.Group();
-const headGeo = new THREE.BoxGeometry(8, 6, 8);
-const headMat = new THREE.MeshStandardMaterial({ color: 0x3fa07f, roughness: 0.7, emissive: 0x1f5040 });
+const headGeo = new THREE.BoxGeometry(12, 10, 12);
+const headMat = new THREE.MeshStandardMaterial({ color: 0x3fa07f, roughness: 0.7, emissive: 0x1f5040, emissiveIntensity: 0.7 });
 const head = new THREE.Mesh(headGeo, headMat);
-head.position.set(28, 4, 0);
+head.position.set(28, 8, 0);
 creature.add(head);
-const eyeGeo = new THREE.BoxGeometry(1.6, 1.6, 0.5);
+const eyeGeo = new THREE.BoxGeometry(3.2, 3.2, 1.0);
 const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffee55 });
-const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-eyeL.position.set(31.5, 5, 1.8);
-creature.add(eyeL);
-const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
-eyeR.position.set(31.5, 5, -1.8);
-creature.add(eyeR);
-const tailGeo = new THREE.BoxGeometry(7, 1.8, 1.8);
+const eye = new THREE.Mesh(eyeGeo, eyeMat);
+eye.position.set(33.5, 8, 0);
+creature.add(eye);
+const eyeLight = new THREE.PointLight(0xffee55, 3.5, 28);
+eyeLight.position.set(33.5, 8, 0);
+creature.add(eyeLight);
+const tailGeo = new THREE.BoxGeometry(16, 2.4, 2.4);
 const tailMat = new THREE.MeshStandardMaterial({ color: 0x2f7055, roughness: 0.8 });
 const tail = new THREE.Mesh(tailGeo, tailMat);
-tail.position.set(-28, 1, 0);
+tail.position.set(-26, 2, 0);
 creature.add(tail);
 scene.add(creature);
 
@@ -330,11 +334,10 @@ function loop(now) {
   tail.rotation.y = Math.sin(t * 0.5 + 1) * 0.2;
   // blinking eye
   const blink = Math.sin(t * 0.7) > 0.95;
-  eyeL.scale.y = blink ? 0.2 : 1;
-  eyeR.scale.y = blink ? 0.2 : 1;
+  eye.scale.y = blink ? 0.2 : 1;
   // creature dives with the tide
-  if (world.seaLevel > -1.5) { head.position.y = world.seaLevel - 1; tail.position.y = world.seaLevel - 2; }
-  else { head.position.y = 4; tail.position.y = 1; }
+  if (world.seaLevel > -1.5) { head.position.y = world.seaLevel + 3; eye.position.y = world.seaLevel + 3; eyeLight.position.y = world.seaLevel + 3; tail.position.y = world.seaLevel - 1; }
+  else { head.position.y = 8; eye.position.y = 8; eyeLight.position.y = 8; tail.position.y = 2; }
 
   if (gameState === STATE.PLAYING) {
     const td = tide.update(dt);
@@ -440,6 +443,7 @@ function loop(now) {
   // golden beam
   const targetH = tide.seaLevel + 24;
   beam.position.set(0, tide.seaLevel + 26, 0);
+  beamCore.position.set(0, tide.seaLevel + 26, 0);
   beamLight.position.set(0, tide.seaLevel + 2, 0);
   ring.position.set(0, targetH, 0);
 
