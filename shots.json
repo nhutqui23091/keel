@@ -1,6 +1,6 @@
 [
-  { "name": "01-cover.png", "query": "?shot=1" },
-  { "name": "02-dive.png", "query": "?shot=2" },
+  { "name": "01-cover.jpg", "query": "?shot=1" },
+  { "name": "02-dive.jpg", "query": "?shot=2" },
   { "name": "03-capsized.png", "query": "?shot=3" },
   { "name": "04-title.png", "query": "?shot=4" }
 ]
