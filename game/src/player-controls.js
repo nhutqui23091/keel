@@ -39,7 +39,6 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   let mining = false;
   let mineTarget = null;
   let mineProgress = 0;
-  let mineHardness = 1;
 
   // outline mesh (exactly one 1x1x1 block box, aligned to grid)
   const outlineGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -48,65 +47,64 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   outline.visible = false;
   islandRoot.add(outline);
 
-  // crack overlay: three progressive damage textures on a slightly oversized box around the mined block
-  function crackTexture(stage) {
-    const cv = document.createElement('canvas');
-    cv.width = 16; cv.height = 16;
-    const cx = cv.getContext('2d');
+  // crack overlay: dark shards laid on the face being hit, in three growing stages
+  const crackMarkMat = new THREE.MeshBasicMaterial({
+    color: 0x0a0806, transparent: true, opacity: 0.92, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  });
+  const crackMarkGeo = new THREE.BoxGeometry(1, 1, 0.004);
+  const crackGroups = [0, 1, 2].map((stage) => {
+    const g = new THREE.Group();
     let s = 7331 + stage * 977;
     const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    cx.strokeStyle = 'rgba(0,0,0,0.9)';
-    cx.lineWidth = 1;
-    cx.beginPath();
-    const branches = 3 + stage * 4;
-    for (let b = 0; b < branches; b++) {
-      let px = Math.floor(rnd() * 16) + 0.5;
-      let py = Math.floor(rnd() * 16) + 0.5;
-      cx.moveTo(px, py);
-      const segs = 2 + stage * 2;
-      for (let i = 0; i < segs; i++) {
-        px += Math.floor(rnd() * 5) - 2;
-        py += Math.floor(rnd() * 5) - 2;
-        px = Math.max(0.5, Math.min(15.5, px));
-        py = Math.max(0.5, Math.min(15.5, py));
-        cx.lineTo(px, py);
-      }
+    const marks = 2 + stage * 3;
+    for (let i = 0; i < marks; i++) {
+      const m = new THREE.Mesh(crackMarkGeo, crackMarkMat);
+      const len = 0.18 + rnd() * 0.3;
+      m.scale.set(len, 0.03 + rnd() * 0.025, 1);
+      // spread over a 3x3 grid of the face so the cracks read across the whole block
+      const gx = (i % 3) - 1;
+      const gy = Math.floor(i / 3) - 1;
+      m.position.set(
+        gx * 0.27 + (rnd() - 0.5) * 0.12,
+        gy * 0.27 + (rnd() - 0.5) * 0.12,
+        0.0035,
+      );
+      m.rotation.z = (rnd() - 0.5) * Math.PI;
+      g.add(m);
     }
-    cx.stroke();
-    const tex = new THREE.CanvasTexture(cv);
-    tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.NearestFilter;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-  const crackGeo = new THREE.BoxGeometry(1.008, 1.008, 1.008);
-  const crackMeshes = [0, 1, 2].map((stage) => {
-    const mat = new THREE.MeshBasicMaterial({
-      map: crackTexture(stage), transparent: true, opacity: 0.95, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    });
-    const m = new THREE.Mesh(crackGeo, mat);
-    m.visible = false;
-    islandRoot.add(m);
-    return m;
+    g.visible = false;
+    islandRoot.add(g);
+    return g;
   });
+  const crackFaceAxis = new THREE.Vector3(0, 0, 1);
   let crackStage = -1;
   let crackAt = '';
-  function showCrack(x, y, z, stage) {
+  let crackFaceKey = '';
+  function showCrack(x, y, z, normal, stage) {
     const at = `${x},${y},${z}`;
-    if (at !== crackAt) {
+    const face = `${normal.x},${normal.y},${normal.z}`;
+    if (at !== crackAt || face !== crackFaceKey) {
       crackAt = at;
-      for (const m of crackMeshes) m.position.set(x + 0.5, y + 0.5, z + 0.5);
+      crackFaceKey = face;
+      const px = x + 0.5 + normal.x * 0.504;
+      const py = y + 0.5 + normal.y * 0.504;
+      const pz = z + 0.5 + normal.z * 0.504;
+      const q = new THREE.Quaternion().setFromUnitVectors(crackFaceAxis, normal);
+      for (const g of crackGroups) {
+        g.position.set(px, py, pz);
+        g.quaternion.copy(q);
+      }
     }
     if (stage !== crackStage) {
       crackStage = stage;
-      for (let i = 0; i < crackMeshes.length; i++) crackMeshes[i].visible = (i === stage);
+      for (let i = 0; i < crackGroups.length; i++) crackGroups[i].visible = (i === stage);
     }
   }
   function hideCrack() {
     if (crackStage === -1) return;
     crackStage = -1;
-    for (const m of crackMeshes) m.visible = false;
+    for (const g of crackGroups) g.visible = false;
   }
 
   // small cube burst in the broken block's own colours
@@ -180,7 +178,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     if (deg === ringDeg) return;
     ringDeg = deg;
     mineRing.style.display = 'block';
-    mineRing.style.background = `conic-gradient(#ffd27f ${deg}deg, rgba(255,255,255,0.18) ${deg}deg)`;
+    mineRing.style.background = `conic-gradient(#ffd27f ${deg}deg, rgba(0,0,0,0.45) ${deg}deg)`;
   }
 
   const ghost = document.createElement('div');
@@ -560,10 +558,9 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
           const h = hardnessOf(type) || 1;
           if (mineTarget && (mineTarget.x !== hit.x || mineTarget.y !== hit.y || mineTarget.z !== hit.z)) mineProgress = 0;
           mineTarget = { x: hit.x, y: hit.y, z: hit.z };
-          mineHardness = h;
           // halved mining time: hardness is the old seconds-per-block, doubled here
           mineProgress += dt * (2 / h);
-          showCrack(hit.x, hit.y, hit.z, Math.min(2, Math.floor(mineProgress * 3)));
+          showCrack(hit.x, hit.y, hit.z, hit.normal, Math.min(2, Math.floor(mineProgress * 3)));
           if (mineProgress >= 1) {
             breakBlockAt(hit.x, hit.y, hit.z);
             mineProgress = 0;
