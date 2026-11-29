@@ -4,7 +4,7 @@ import { BLOCK, BLOCKS, isSolid } from './block-types.js';
 
 const CHUNK = 16;
 const TILE = 16;
-const BLOCKS_COUNT = 9;
+const BLOCKS_COUNT = 10;
 const TILES = BLOCKS_COUNT * 2; // top + side per block
 
 function rngFor(seed) {

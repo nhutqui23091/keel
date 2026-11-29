@@ -36,7 +36,7 @@ function fbm(noise, x, y, oct = 5) {
   return v / max;
 }
 
-const WEIGHTS = { [BLOCK.BASALT]: 5, [BLOCK.STONE]: 3, [BLOCK.DRIFTWOOD]: 2, [BLOCK.MOSS]: 1, [BLOCK.SAND]: 1, [BLOCK.BRASS]: 4, [BLOCK.LANTERN]: 0, [BLOCK.CORAL]: 1 };
+const WEIGHTS = { [BLOCK.BASALT]: 5, [BLOCK.STONE]: 3, [BLOCK.DRIFTWOOD]: 2, [BLOCK.MOSS]: 1, [BLOCK.SAND]: 1, [BLOCK.BRASS]: 4, [BLOCK.LANTERN]: 0, [BLOCK.CORAL]: 1, [BLOCK.LEAVES]: 1 };
 
 export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius = 28 } = {}) {
   const rng = mulberry32(seed);
