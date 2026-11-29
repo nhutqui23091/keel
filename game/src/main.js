@@ -35,8 +35,7 @@ const params = new URLSearchParams(location.search);
 const seedParam = params.get('seed');
 const seed = seedParam ? +seedParam : Math.floor(Math.random() * 1e9);
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 300);
-const controls = createPlayerControls(camera, canvas);
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 300);
 
 // lights
 const hemi = new THREE.HemisphereLight(0xbfdfff, 0x2a4a2a, 0.75);
@@ -71,7 +70,9 @@ const tide = createDiveTide();
 const hud = createHud();
 const audio = createAudio();
 const screens = createScreens();
-screens.show('<h1>KEEL</h1><p>Drag to orbit, wheel to zoom. Click to start. Keep it balanced.</p>');
+screens.show('<h1>KEEL</h1><p>Click to lock mouse. WASD move, Space jump, Shift sprint. LMB mine, RMB place. 1-8 hotbar.</p>');
+
+const player = createPlayerControls({ camera, canvas, world, islandRoot, mesher, getSeaLevel: () => tide.seaLevel });
 
 let last = performance.now();
 let started = false;
@@ -90,7 +91,6 @@ function loop(now) {
   last = now;
   t += dt;
 
-  // animate waves (update Z; recompute normals occasionally)
   for (let i = 0; i < seaVerts.count; i++) {
     const x = seaVerts.getX(i);
     const y = seaVerts.getY(i);
@@ -111,8 +111,8 @@ function loop(now) {
       started = false;
     }
     hud.update({ tiltDeg, dives: td.dives, seaLevel: td.seaLevel, height: maxHeight() });
+    player.update(dt);
   }
-  controls.update();
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
