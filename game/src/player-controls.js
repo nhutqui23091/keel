@@ -245,9 +245,11 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   lockHint.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:rgba(8,16,28,0.38);color:#fff;font:24px sans-serif;text-shadow:0 2px 6px #000;z-index:9;cursor:pointer;text-align:center;';
   lockHint.innerHTML = '<div>Click to play</div><div style="font:12px monospace;opacity:0.85;">mouse look - WASD to move</div>';
   document.body.appendChild(lockHint);
+  let clickHintEnabled = true;
   function syncLockHint() {
-    lockHint.style.display = (showClickHint && !locked) ? 'flex' : 'none';
+    lockHint.style.display = (clickHintEnabled && showClickHint && !locked) ? 'flex' : 'none';
   }
+  function setClickHintEnabled(v) { clickHintEnabled = !!v; syncLockHint(); }
   function requestLock() {
     const req = canvas.requestPointerLock();
     if (req && typeof req.catch === 'function') req.catch(() => {});
@@ -639,7 +641,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     update, position, velocity, inventory,
     selectedSlot: () => selectedSlot,
     get locked() { return locked; },
-    lockHint, setUiVisible, showGhost,
+    lockHint, setUiVisible, showGhost, setClickHintEnabled,
     addInventory, refreshHotbar, spawnAt, spawn,
     breakBlockAt, placeBlockAt,
   };

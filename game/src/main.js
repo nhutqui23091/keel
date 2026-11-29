@@ -384,7 +384,6 @@ if (shotParam) {
     hideHud();
     player.setUiVisible(false);
     gameState = STATE.TITLE;
-    screens.show(`<h1 class='keel-logo' style='font-size:132px;color:#ffd27f;background:none;-webkit-background-clip:unset;background-clip:unset;text-shadow:0 3px 0 #000;'>KEEL</h1><p class='keel-tag' style='font-size:26px;'>Build high. Stay balanced. Don't capsize.</p><div class='keel-rules' style='font-size:26px;'>⚖ weight → tilt → 💥 capsize</div><p class='keel-controls' style='font-size:16px;'>WASD move · Space jump · Shift sprint<br/>LMB mine (hold) · RMB place · 1-8 / wheel hotbar<br/>Esc pause</p><p class='keel-enter' style='font-size:38px;'>Press ENTER to start</p><div style='height:150px;'></div>`);
   }
 }
 
@@ -586,6 +585,7 @@ function loop(now) {
     }
 
     player.update(dt);
+    player.setClickHintEnabled(gameState === STATE.PLAYING);
 
     // hint bar: first 60s of a run
     if (gameState === STATE.PLAYING && lastElapsed < 60) hintBar.style.display = 'block';
