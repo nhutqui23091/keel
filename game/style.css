@@ -2,7 +2,7 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
 canvas { image-rendering: auto; }
 #stage { display: block; width: 100%; height: 100%; }
 
-.keel-logo { font-size: 96px; font-weight: 900; letter-spacing: 8px; background: linear-gradient(180deg,#ffd27f,#e08a00); -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: 0 4px 12px rgba(0,0,0,0.6); margin: 0; }
+.keel-logo { font-size: 96px; font-weight: 900; letter-spacing: 8px; color: #ffd27f; text-shadow: 0 3px 0 #000; margin: 0; }
 .keel-tag { font-size: 20px; opacity: 0.9; margin: 8px 0 16px; }
 .keel-rules { font-size: 22px; margin: 8px 0 16px; }
 .keel-controls { font-size: 14px; opacity: 0.85; line-height: 1.6; }
