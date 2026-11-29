@@ -37,7 +37,7 @@ export function createHud() {
   diveRing.style.background = 'conic-gradient(#ffd27f 0deg, rgba(0,0,0,0.35) 0deg)';
   dialWrap.appendChild(diveRing);
   const dial = document.createElement('div');
-  dial.style.cssText = 'position:absolute;inset:12px;border-radius:50%;background:conic-gradient(#2ecc71 0deg 216deg,#f1c40f 216deg 288deg,#e74c3c 288deg 360deg);border:3px solid #fff;box-shadow:0 0 10px #000;';
+  dial.style.cssText = 'position:absolute;inset:12px;border-radius:50%;background:conic-gradient(#2ecc71 0deg 75deg,#f1c40f 75deg 150deg,#e74c3c 150deg 180deg,#3a3f46 180deg 360deg);border:3px solid #fff;box-shadow:0 0 10px #000;';
   const dialCenter = document.createElement('div');
   dialCenter.style.cssText = 'position:absolute;inset:16px;border-radius:50%;background:rgba(0,0,0,0.6);';
   dial.appendChild(dialCenter);
@@ -94,7 +94,7 @@ export function createHud() {
       beamVal.textContent = toBeam;
       if (score !== undefined) scoreVal.textContent = Math.floor(score);
       if (best !== undefined) bestVal.textContent = 'BEST ' + best;
-      const ang = Math.min(90, (tiltDeg / 25) * 90);
+      const ang = Math.min(180, (tiltDeg / 35) * 150);
       needle.style.transform = `translateX(-50%) rotate(${ang}deg)`;
       // dive countdown ring
       const interval = nextDiveInterval || 120;

@@ -1,6 +1,6 @@
 // KEEL entry point: lit 3D scene, generated island (chunked), ocean, sky, controls, loop.
 import * as THREE from '../vendor/three.module.min.js';
-import { BLOCK } from './block-types.js';
+import { BLOCK, colorsOf } from './block-types.js';
 import { generateIsland } from './world-gen.js';
 import { createChunkMesher } from './chunk-mesher.js';
 import { createPlayerControls } from './player-controls.js';
@@ -87,13 +87,13 @@ const banner = document.createElement('div');
 
 // in-game hint bar (first 60s)
 const hintBar = document.createElement('div');
-hintBar.style.cssText = 'position:fixed;bottom:22px;left:50%;transform:translateX(-50%);max-width:92vw;background:rgba(8,16,28,0.78);border:2px solid rgba(255,255,255,0.55);border-radius:14px;padding:14px 24px;color:#fff;font:800 22px/1.2 sans-serif;text-shadow:0 2px 4px #000;text-align:center;z-index:6;pointer-events:none;display:none;';
+hintBar.style.cssText = 'position:fixed;bottom:118px;left:50%;transform:translateX(-50%);max-width:92vw;background:rgba(8,16,28,0.8);border:2px solid rgba(255,255,255,0.55);border-radius:14px;padding:14px 26px;color:#fff;font:800 26px/1.2 sans-serif;text-shadow:0 2px 4px #000;text-align:center;z-index:7;pointer-events:none;display:none;';
 hintBar.textContent = 'Every block weighs on the creature. Tilt past 35° and you capsize.';
 document.body.appendChild(hintBar);
 
 // capsize overlay: lightly dimmed, no blur
 const capsizePanel = document.createElement('div');
-capsizePanel.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,0.38);z-index:11;pointer-events:none;text-align:center;';
+capsizePanel.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:flex-end;flex-direction:column;padding-bottom:8vh;background:rgba(0,0,0,0.38);z-index:11;pointer-events:none;text-align:center;';
 capsizePanel.innerHTML = '<div style="font:900 104px/1 sans-serif;color:#ff3b3b;text-shadow:0 4px 14px #000;">CAPSIZED</div><div id="capsize-stats" style="font:700 30px/1.4 monospace;color:#fff;text-shadow:0 2px 4px #000;margin-top:18px;"></div><div style="font:800 22px/1 sans-serif;color:#ffd27f;margin-top:20px;">Press R to restart.</div>';
 document.body.appendChild(capsizePanel);
 banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);color:#fff;font:34px/1.2 sans-serif;text-shadow:0 2px 6px #000;z-index:8;pointer-events:none;display:none;text-align:center;';
@@ -224,6 +224,7 @@ function updateScoreUI() {
 updateScoreUI();
 
 function showPopup(text) {
+  if (shotParam) return;
   const p = document.createElement('div');
   p.textContent = text;
   p.style.cssText = 'position:fixed;right:12px;top:80px;color:#7fff7f;font:16px monospace;text-shadow:0 1px 2px #000;z-index:7;pointer-events:none;';
@@ -256,26 +257,83 @@ screens.show(`<h1 class='keel-logo'>KEEL</h1><p class='keel-tag'>Build high. Sta
 
 // screenshot scenes
 window.__shotReady = false;
+function hideHud() {
+  for (const id of ['hud-left', 'keel-dial', 'hud-score', 'height-meter']) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  }
+}
 if (shotParam) {
   // fixed seeded scenes
   if (shotParam === '1' || shotParam === '2') {
     const gh = (world.heights && world.heights.get('0,0')) || 8;
-    for (let y = gh; y <= gh + 12; y++) {
-      world.blocks.set(`0,${y},0`, (y === gh + 12) ? BLOCK.LANTERN : BLOCK.STONE);
+    // goal spire at the beam
+    for (let y = gh; y <= gh + 6; y++) {
+      world.blocks.set(`0,${y},0`, (y === gh + 6) ? BLOCK.LANTERN : BLOCK.STONE);
     }
-    // half-built leaning tower near the beam
-    for (let y = gh; y <= gh + 5; y++) world.blocks.set(`2,${y},0`, BLOCK.STONE);
-    for (let y = gh; y <= gh + 3; y++) world.blocks.set(`3,${y},0`, BLOCK.BRASS);
-    world.blocks.set(`2,${gh + 6},0`, BLOCK.LANTERN);
+    // half-built leaning tower beside the beam
+    for (let y = gh; y <= gh + 6; y++) world.blocks.set(`6,${y},0`, (y === gh + 6) ? BLOCK.BRASS : BLOCK.STONE);
+    world.blocks.set(`5,${gh + 7},0`, BLOCK.BRASS);
+    world.blocks.set(`4,${gh + 8},0`, BLOCK.LANTERN);
     mesher.buildAll();
-    forceTilt(18);
+    forceTilt(21);
     world.rev = (world.rev || 0) + 1;
   }
   if (shotParam === '1') {
     screens.hide();
-    window.__shotMine = true;
-    camera.position.set(34, -1, 20);
-    camera.lookAt(0, 4, 0);
+    // foreground sea rock, kept out of the tilted island group so it stays level for the mined-block beat
+    const prop = new THREE.Group();
+    const TILES = 20;
+    const shotCube = (type, x, y, z) => {
+      const geo = new THREE.BoxGeometry(1, 1, 1);
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) {
+        const face = i >> 2;
+        const tile = (face === 2 || face === 3) ? type * 2 : type * 2 + 1;
+        const u0 = tile / TILES, u1 = (tile + 1) / TILES;
+        uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), uv.getY(i));
+      }
+      uv.needsUpdate = true;
+      const cols = new Float32Array(uv.count * 3).fill(1);
+      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      const m = new THREE.Mesh(geo, mesher.material);
+      m.position.set(x + 0.5, y + 0.5, z + 0.5);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      return m;
+    };
+    for (let y = -1; y <= 1; y++) {
+      for (let x = 27; x <= 28; x++) {
+        for (let z = 23; z <= 24; z++) prop.add(shotCube(BLOCK.STONE, x, y, z));
+      }
+    }
+    for (let x = 27; x <= 28; x++) {
+      for (let z = 23; z <= 24; z++) prop.add(shotCube(BLOCK.MOSS, x, 2, z));
+    }
+    // crack marks on the face turned toward the camera
+    const crackMat = new THREE.MeshBasicMaterial({ color: 0x0a0806 });
+    for (const [dy, dz, len, rot] of [[0.08, -0.12, 0.62, 0.45], [-0.16, 0.14, 0.52, -0.8], [0.3, 0.22, 0.36, 0.15], [-0.32, -0.22, 0.34, 1.15], [0.0, 0.0, 0.7, 2.0]]) {
+      const mk = new THREE.Mesh(new THREE.BoxGeometry(0.06, len, 0.05), crackMat);
+      mk.position.set(29.04, 3.0 + dy, 24.5 + dz);
+      mk.rotation.x = rot;
+      prop.add(mk);
+    }
+    // frozen chips spraying off the broken block
+    const chipCols = colorsOf(BLOCK.STONE).concat(colorsOf(BLOCK.MOSS));
+    for (let i = 0; i < 14; i++) {
+      const s = 0.1 + (i % 3) * 0.045;
+      const chip = new THREE.Mesh(
+        new THREE.BoxGeometry(s, s, s),
+        new THREE.MeshBasicMaterial({ color: chipCols[i % chipCols.length] }),
+      );
+      chip.position.set(29.1 + (i % 4) * 0.2, 3.1 + (i % 5) * 0.3, 24.05 + (i % 3) * 0.36);
+      chip.rotation.set(i, i * 0.7, i * 0.3);
+      prop.add(chip);
+    }
+    scene.add(prop);
+    player.showGhost('-1.2\u00b0', '#2ecc71');
+    camera.position.set(38, 2, 26);
+    camera.lookAt(10, 8, 0);
     gameState = STATE.PLAYING;
     player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
   }
@@ -289,27 +347,44 @@ if (shotParam) {
   }
   if (shotParam === '3') {
     screens.hide();
+    hideHud();
+    player.setUiVisible(false);
     forceTilt(35);
-    islandRoot.rotation.x = 35 * Math.PI / 180;
-    maxTilt = 35;
+    islandRoot.rotation.x = 52 * Math.PI / 180;
+    maxTilt = 52;
     maxH = 23;
     score = 40;
     updateScoreUI();
-    // tumble a few top blocks for the mid-roll look
-    const gh = (world.heights && world.heights.get('0,0')) || 8;
-    for (let i = 0; i < 6; i++) {
-      const x = (i % 3) - 1, z = Math.floor(i / 3) - 1;
-      world.blocks.delete(`${x * 4},${gh + 2 + (i % 2)},${z * 4}`);
+    // blocks tumbling off the rolled island
+    const debris = new THREE.Group();
+    const pal = [0x2a2a32, 0x7a7670, 0x7a5230, 0xd8c088, 0xb8860b, 0xff6b6b, 0x7fff7f];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.3;
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 1, 1),
+        new THREE.MeshStandardMaterial({ color: pal[i % pal.length], roughness: 0.9 }),
+      );
+      m.scale.setScalar(1.3);
+      m.position.set(Math.cos(a) * (18 + (i % 4) * 5), 5 + (i % 6) * 2.6, Math.sin(a) * (16 + (i % 4) * 5));
+      m.rotation.set(i * 0.7, i * 1.3, i * 0.4);
+      m.castShadow = true;
+      debris.add(m);
     }
+    scene.add(debris);
     mesher.buildAll();
     world.rev = (world.rev || 0) + 1;
+    camera.position.set(46, 18, 34);
+    camera.lookAt(0, 6, 0);
     gameState = STATE.GAMEOVER;
     const st = document.getElementById('capsize-stats');
     if (st) st.innerHTML = `Score: ${Math.floor(score)}<br/>Time: 0s`;
     capsizePanel.style.display = 'flex';
   }
   if (shotParam === '4') {
+    hideHud();
+    player.setUiVisible(false);
     gameState = STATE.TITLE;
+    screens.show(`<h1 class='keel-logo' style='font-size:132px;'>KEEL</h1><p class='keel-tag' style='font-size:30px;'>Build high. Stay balanced. Don't capsize.</p><p class='keel-enter' style='font-size:38px;'>Press ENTER to start</p><div style='height:190px;'></div>`);
   }
 }
 
@@ -511,7 +586,6 @@ function loop(now) {
     }
 
     player.update(dt);
-    if (!shotParam) updateTutorial();
 
     // hint bar: first 60s of a run
     if (gameState === STATE.PLAYING && lastElapsed < 60) hintBar.style.display = 'block';
@@ -531,14 +605,14 @@ function loop(now) {
       }
     }
     if (shotParam === '1') {
-      camera.position.set(34, -1, 20);
-      camera.lookAt(0, 4, 0);
+      camera.position.set(38, 2, 26);
+      camera.lookAt(10, 8, 0);
     } else if (shotParam === '2') {
       camera.position.set(52, 34, 26);
       camera.lookAt(-2, 4, 0);
     } else if (shotParam === '3') {
-      camera.position.set(22, spawnH + 8, 18);
-      camera.lookAt(0, spawnH + 2, 0);
+      camera.position.set(46, 18, 34);
+      camera.lookAt(0, 6, 0);
     }
   }
 
@@ -568,9 +642,9 @@ function loop(now) {
   ring.position.set(0, targetH, 0);
 
   if (gameState === STATE.TITLE) {
-    const r = 62;
-    camera.position.set(Math.cos(t * 0.22) * r, 28, Math.sin(t * 0.22) * r);
-    camera.lookAt(0, 6, 0);
+    const r = shotParam === '4' ? 50 : 62;
+    camera.position.set(Math.cos(t * 0.22) * r, shotParam === '4' ? 22 : 28, Math.sin(t * 0.22) * r);
+    camera.lookAt(0, shotParam === '4' ? 8 : 6, 0);
   }
 
   renderer.render(scene, camera);

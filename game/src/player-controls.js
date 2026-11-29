@@ -441,7 +441,6 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   let accumulator = 0;
 
   function step(dt) {
-    if (typeof window !== 'undefined' && window.__shotMine) mining = true;
     const seaLevel = getSeaLevel();
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -618,11 +617,23 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     updateHotbar();
   }
   function refreshHotbar() { updateHotbar(); }
+  function setUiVisible(v) {
+    hotbar.style.display = v ? 'flex' : 'none';
+    cross.style.display = v ? 'block' : 'none';
+    ghost.style.display = 'none';
+    mineRing.style.display = 'none';
+  }
+  function showGhost(text, color) {
+    ghost.style.display = 'block';
+    ghost.style.font = '700 22px monospace';
+    ghost.textContent = text;
+    ghost.style.color = color || '#2ecc71';
+  }
   const api = {
     update, position, velocity, inventory,
     selectedSlot: () => selectedSlot,
     get locked() { return locked; },
-    lockHint,
+    lockHint, setUiVisible, showGhost,
     addInventory, refreshHotbar, spawnAt, spawn,
     breakBlockAt, placeBlockAt,
   };
