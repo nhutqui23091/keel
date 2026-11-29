@@ -112,8 +112,8 @@ ring.rotation.x = Math.PI / 2;
 scene.add(ring);
 
 // wave ring for dives
-const waveGeo = new THREE.TorusGeometry(1, 0.25, 8, 48);
-const waveMat = new THREE.MeshBasicMaterial({ color: 0x7fe7ff, transparent: true, opacity: 0.0 });
+const waveGeo = new THREE.TorusGeometry(1, 0.6, 8, 64);
+const waveMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0 });
 const waveRing = new THREE.Mesh(waveGeo, waveMat);
 waveRing.rotation.x = Math.PI / 2;
 scene.add(waveRing);
@@ -211,8 +211,8 @@ if (shotParam) {
   if (shotParam === '2') {
     screens.hide();
     forceTilt(15);
-    camera.position.set(26, spawnH + 7, 20);
-    camera.lookAt(4, spawnH + 2, 0);
+    camera.position.set(0, 46, 4);
+    camera.lookAt(0, 0, 0);
     gameState = STATE.PLAYING;
     setTimeout(() => { if (window.tide) window.tide.forceDive(); }, 200);
   }
@@ -349,8 +349,8 @@ function loop(now) {
       banner.textContent = 'THE KEEL DIVES';
       diveBannerTimer = 4;
       shakeAmount = 0.6;
-      waveRing.scale.set(1, 1, 1);
-      waveMat.opacity = 0.9;
+      waveRing.scale.set(8, 8, 8);
+      waveMat.opacity = 1.0;
       waveRing.position.set(0, td.seaLevel, 0);
     }
     wasDiving = td.diving;
@@ -424,9 +424,9 @@ function loop(now) {
 
   // wave ring animation
   if (waveMat.opacity > 0) {
-    waveRing.scale.x += dt * 6;
-    waveRing.scale.z += dt * 6;
-    waveMat.opacity = Math.max(0, waveMat.opacity - dt * 0.35);
+    waveRing.scale.x += dt * 10;
+    waveRing.scale.z += dt * 10;
+    waveMat.opacity = Math.max(0, waveMat.opacity - dt * 0.08);
     waveRing.position.y = tide.seaLevel + 0.2;
   }
 
@@ -456,7 +456,7 @@ function loop(now) {
   renderer.render(scene, camera);
 
   if (shotParam && !window.__shotReady && !window.__shotTimer) {
-    const delay = shotParam === '2' ? 2200 : 1000;
+    const delay = shotParam === '2' ? 1800 : 1000;
     window.__shotTimer = setTimeout(() => { window.__shotReady = true; }, delay);
   }
   requestAnimationFrame(loop);
