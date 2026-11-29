@@ -17,17 +17,18 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x87b6d8, 0.012);
+scene.fog = new THREE.FogExp2(0x9a7ab0, 0.014);
 
-// sky gradient
+// dusk sky gradient
 const skyCanvas = document.createElement('canvas');
-skyCanvas.width = 2; skyCanvas.height = 256;
+skyCanvas.width = 2; skyCanvas.height = 512;
 const sctx = skyCanvas.getContext('2d');
-const grad = sctx.createLinearGradient(0, 0, 256, 0);
-grad.addColorStop(0, '#1e3a5f');
-grad.addColorStop(0.4, '#5a8fc2');
-grad.addColorStop(1, '#cfe9ff');
-sctx.fillStyle = grad; sctx.fillRect(0, 0, 2, 256);
+const grad = sctx.createLinearGradient(0, 0, 0, 512);
+grad.addColorStop(0, '#ff7a59');
+grad.addColorStop(0.35, '#ff9a6a');
+grad.addColorStop(0.6, '#7a5a9a');
+grad.addColorStop(1, '#2a2a5a');
+sctx.fillStyle = grad; sctx.fillRect(0, 0, 2, 512);
 const skyTex = new THREE.CanvasTexture(skyCanvas);
 scene.background = skyTex;
 
@@ -37,18 +38,16 @@ const seed = seedParam ? +seedParam : Math.floor(Math.random() * 1e9);
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 300);
 
-// lights
-const hemi = new THREE.HemisphereLight(0xbfdfff, 0x2a4a2a, 0.75);
+const hemi = new THREE.HemisphereLight(0xffb088, 0x2a3a4a, 0.85);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xfff2cc, 1.25);
-sun.position.set(40, 60, 20);
+const sun = new THREE.DirectionalLight(0xffd2a0, 1.35);
+sun.position.set(50, 40, -20);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 const sc = sun.shadow.camera;
 sc.near = 1; sc.far = 200; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70;
 scene.add(sun);
 
-// world
 const world = generateIsland({ seed, radius: 28 });
 const mesher = createChunkMesher(world);
 mesher.buildAll();
@@ -56,10 +55,10 @@ const islandRoot = mesher.group;
 scene.add(islandRoot);
 world.seaLevel = -2;
 
-// ocean with waves
-const seaSeg = 80;
-const seaGeo = new THREE.PlaneGeometry(320, 320, seaSeg, seaSeg);
-const seaMat = new THREE.MeshStandardMaterial({ color: 0x1e6fa8, roughness: 0.35, metalness: 0.05, transparent: true, opacity: 0.82 });
+// teal sea with foam
+const seaSeg = 96;
+const seaGeo = new THREE.PlaneGeometry(360, 360, seaSeg, seaSeg);
+const seaMat = new THREE.MeshStandardMaterial({ color: 0x1e8fa8, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.88 });
 const sea = new THREE.Mesh(seaGeo, seaMat);
 sea.rotation.x = -Math.PI / 2;
 sea.position.y = -2;
@@ -82,7 +81,6 @@ function updateTutorial() {
   tutorialEl.textContent = tutorialHints[tutorialStep];
 }
 
-// score UI
 const scoreEl = document.createElement('div');
 scoreEl.style.cssText = 'position:fixed;top:12px;right:12px;color:#fff;font:18px/1.2 monospace;text-shadow:0 1px 2px #000;background:rgba(0,0,0,0.35);padding:6px 10px;border-radius:6px;z-index:6;min-width:120px;text-align:right;';
 document.body.appendChild(scoreEl);
@@ -90,9 +88,8 @@ const bestEl = document.createElement('div');
 bestEl.style.cssText = 'position:fixed;top:46px;right:12px;color:#ffd27f;font:12px monospace;text-shadow:0 1px 2px #000;z-index:6;';
 document.body.appendChild(bestEl);
 
-// banner
 const banner = document.createElement('div');
-banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);color:#fff;font:28px/1.2 sans-serif;text-shadow:0 2px 4px #000;z-index:8;pointer-events:none;display:none;';
+banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);color:#fff;font:34px/1.2 sans-serif;text-shadow:0 2px 6px #000;z-index:8;pointer-events:none;display:none;text-align:center;';
 document.body.appendChild(banner);
 
 // golden beam goal
@@ -105,6 +102,35 @@ const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true
 const ring = new THREE.Mesh(ringGeo, ringMat);
 ring.rotation.x = Math.PI / 2;
 scene.add(ring);
+
+// wave ring for dives
+const waveGeo = new THREE.TorusGeometry(1, 0.25, 8, 48);
+const waveMat = new THREE.MeshBasicMaterial({ color: 0x7fe7ff, transparent: true, opacity: 0.0 });
+const waveRing = new THREE.Mesh(waveGeo, waveMat);
+waveRing.rotation.x = Math.PI / 2;
+scene.add(waveRing);
+
+// creature: voxel head and tail at island ends
+const creature = new THREE.Group();
+const headGeo = new THREE.BoxGeometry(3, 2.5, 3);
+const headMat = new THREE.MeshStandardMaterial({ color: 0x5a7a6a, roughness: 0.8 });
+const head = new THREE.Mesh(headGeo, headMat);
+head.position.set(26, 2, 0);
+creature.add(head);
+const eyeGeo = new THREE.BoxGeometry(0.4, 0.4, 0.2);
+const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffee88 });
+const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+eyeL.position.set(27.6, 2.6, 0.7);
+creature.add(eyeL);
+const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+eyeR.position.set(27.6, 2.6, -0.7);
+creature.add(eyeR);
+const tailGeo = new THREE.BoxGeometry(4, 1.2, 1.2);
+const tailMat = new THREE.MeshStandardMaterial({ color: 0x4a6a5a, roughness: 0.8 });
+const tail = new THREE.Mesh(tailGeo, tailMat);
+tail.position.set(-26, 1, 0);
+creature.add(tail);
+scene.add(creature);
 
 const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', GAMEOVER: 'gameover', WIN: 'win' };
 let gameState = STATE.TITLE;
@@ -147,10 +173,11 @@ const player = createPlayerControls({
   onMine: (type) => { score += 2; showPopup('+2'); updateScoreUI(); if (tutorialStep === 0) tutorialStep = 1; },
   onPlace: (type) => { score += 1; showPopup('+1'); updateScoreUI(); if (tutorialStep === 1) tutorialStep = 2; },
 });
-// spawn near edge facing center (golden beam visible)
-const spawnEdge = world.radius - 6;
+
+// spawn on island edge, raised, looking across island toward sea
+const spawnEdge = world.radius - 4;
 const spawnH = (world.heights && world.heights.get(`${spawnEdge},0`)) || 10;
-player.spawnAt(spawnEdge, spawnH + 2, 0, Math.PI / 2);
+player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 2);
 
 screens.show(`<h1 class='keel-logo'>KEEL</h1><p class='keel-tag'>Build high. Stay balanced. Don't capsize.</p><div class='keel-rules'>⚖ weight → tilt → 💥 capsize</div><p class='keel-controls'>WASD move · Space jump · Shift sprint<br/>LMB mine (hold) · RMB place · 1-8 / wheel hotbar<br/>Esc pause</p><p class='keel-enter'>Press ENTER to start</p><p class='keel-best'>Best: ${best}</p>`);
 
@@ -159,6 +186,9 @@ let t = 0;
 let frame = 0;
 let shedTimer = 0;
 let lastElapsed = 0;
+let wasDiving = false;
+let diveBannerTimer = 0;
+let shakeAmount = 0;
 
 function winGame() {
   const timeBonus = Math.max(100, 2000 - Math.floor(lastElapsed * 5));
@@ -175,6 +205,20 @@ function restart() {
   location.href = location.pathname + '?seed=' + Math.floor(Math.random() * 1e9);
 }
 
+function showPause() {
+  screens.show(`<h1>PAUSED</h1><p>Press Escape to resume, R to restart.</p>
+    <label style="font:14px sans-serif;">Mouse sensitivity <input id="sens" type="range" min="0.3" max="3" step="0.1" value="${window.KEEL_MOUSE_SENS || 1}" style="vertical-align:middle;"></label>
+    <div id="sensval">${(window.KEEL_MOUSE_SENS || 1).toFixed(1)}</div>
+    <br/><button id="resbtn">Resume</button> <button id="rstbtn">Restart</button>`);
+  const sl = document.getElementById('sens');
+  const sv = document.getElementById('sensval');
+  if (sl) sl.addEventListener('input', () => { window.KEEL_MOUSE_SENS = +sl.value; if (sv) sv.textContent = (+sl.value).toFixed(1); });
+  const rb = document.getElementById('resbtn');
+  if (rb) rb.addEventListener('click', () => { if (gameState === STATE.PAUSED) { gameState = STATE.PLAYING; screens.hide(); } });
+  const rs = document.getElementById('rstbtn');
+  if (rs) rs.addEventListener('click', () => restart());
+}
+
 window.addEventListener('keydown', e => {
   if (gameState === STATE.TITLE && (e.code === 'Enter' || e.code === 'Space')) {
     gameState = STATE.PLAYING;
@@ -185,7 +229,7 @@ window.addEventListener('keydown', e => {
   if (e.code === 'Escape') {
     if (gameState === STATE.PLAYING) {
       gameState = STATE.PAUSED;
-      screens.show(`<h1>PAUSED</h1><p>Press Escape to resume, R to restart.</p><button onclick="window.__resume()">Resume</button> <button onclick="window.__restart()">Restart</button>`);
+      showPause();
       if (document.pointerLockElement) document.exitPointerLock();
     } else if (gameState === STATE.PAUSED) {
       gameState = STATE.PLAYING;
@@ -195,7 +239,6 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyR' && (gameState === STATE.GAMEOVER || gameState === STATE.WIN || gameState === STATE.PAUSED)) {
     restart();
   }
-  // debug keys
   const dbg = new URLSearchParams(location.search).get('debug') === '1';
   if (dbg) {
     if (e.code === 'KeyK') { tide.forceDive(); }
@@ -229,31 +272,56 @@ function loop(now) {
     const x = seaVerts.getX(i);
     const y = seaVerts.getY(i);
     const w = Math.sin(x * 0.08 + t * 1.1) * 0.35 + Math.sin(y * 0.09 + t * 0.85) * 0.25 + Math.sin((x + y) * 0.05 + t * 0.6) * 0.15;
-    seaVerts.setZ(i, w);
+    seaVerts.setZ(i, w + (tide.diving ? Math.sin(t * 4) * 0.4 : 0));
   }
   seaVerts.needsUpdate = true;
   if (frame % 4 === 0) seaGeo.computeVertexNormals();
   frame++;
 
+  // creature animation
+  head.rotation.y = Math.sin(t * 0.4) * 0.15;
+  tail.rotation.y = Math.sin(t * 0.5 + 1) * 0.2;
+  // blinking eye
+  const blink = Math.sin(t * 0.7) > 0.95;
+  eyeL.scale.y = blink ? 0.2 : 1;
+  eyeR.scale.y = blink ? 0.2 : 1;
+
   if (gameState === STATE.PLAYING) {
     const td = tide.update(dt);
     lastElapsed = td.elapsed;
     if (td.horn) audio.dive();
-    if (td.warning) { banner.style.display = 'block'; banner.textContent = `DIVE IN ${Math.ceil(td.bannerCountdown)}`; }
-    else banner.style.display = 'none';
+    if (td.diving && !wasDiving) {
+      // dive start
+      banner.style.display = 'block';
+      banner.textContent = 'THE KEEL DIVES';
+      diveBannerTimer = 4;
+      shakeAmount = 0.6;
+      waveRing.scale.set(1, 1, 1);
+      waveMat.opacity = 0.9;
+      waveRing.position.set(0, td.seaLevel, 0);
+    }
+    wasDiving = td.diving;
+    if (diveBannerTimer > 0) {
+      diveBannerTimer -= dt;
+      if (diveBannerTimer <= 0) { banner.style.display = 'none'; }
+    } else if (td.warning) {
+      banner.style.display = 'block';
+      banner.textContent = `DIVE IN ${Math.ceil(td.bannerCountdown)}`;
+    } else {
+      banner.style.display = 'none';
+    }
 
     const prevFloor = lastSeaFloor;
     world.seaLevel = td.seaLevel;
     sea.position.y = td.seaLevel + Math.sin(t * 0.5) * 0.1;
     lastSeaFloor = Math.floor(world.seaLevel);
-    if (lastSeaFloor !== prevFloor) mesher.buildAll();
+    if (lastSeaFloor !== prevFloor) mesher.requestRebuildAll();
 
-    const pLocal = islandRoot.worldToLocal(player.position.clone());
+    const pLocal = player.position.clone();
     const { tiltDeg } = updateTilt(world, islandRoot, dt, { playerLocal: pLocal, driftX: td.driftX, driftZ: td.driftZ });
     if (tiltDeg > maxTilt) maxTilt = tiltDeg;
     if (tutorialStep === 2 && tiltDeg > 5) tutorialStep = 3;
 
-    // creak + sway
     if (tiltDeg > 15 && Math.random() < 0.02) audio.creak();
     if (tiltDeg > 18) {
       shedTimer += dt;
@@ -275,7 +343,6 @@ function loop(now) {
 
     hud.update({ tiltDeg, dives: td.dives, seaLevel: td.seaLevel, height: maxHeight(), targetHeight: td.seaLevel + 24, diveCountdown: td.nextDiveTime - td.elapsed });
 
-    // score
     scoreTimer += dt;
     if (scoreTimer >= 1) {
       scoreTimer -= 1;
@@ -292,7 +359,25 @@ function loop(now) {
     updateTutorial();
   }
 
-  // golden beam position
+  // wave ring animation
+  if (waveMat.opacity > 0) {
+    waveRing.scale.x += dt * 6;
+    waveRing.scale.z += dt * 6;
+    waveMat.opacity = Math.max(0, waveMat.opacity - dt * 0.35);
+    waveRing.position.y = tide.seaLevel + 0.2;
+  }
+
+  // camera shake
+  if (shakeAmount > 0) {
+    camera.position.x += (Math.random() - 0.5) * shakeAmount;
+    camera.position.y += (Math.random() - 0.5) * shakeAmount;
+    shakeAmount = Math.max(0, shakeAmount - dt * 0.4);
+  }
+
+  // rebuild queue
+  mesher.processRebuilds(2);
+
+  // golden beam
   const targetH = tide.seaLevel + 24;
   beam.position.set(0, tide.seaLevel + 12, 0);
   ring.position.set(0, targetH, 0);
@@ -306,6 +391,7 @@ function loop(now) {
   renderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
+
 const __dbg = new URLSearchParams(location.search).get('debug') === '1';
 if (__dbg) {
   window.world = world;
@@ -313,6 +399,8 @@ if (__dbg) {
   window.mesher = mesher;
   window.tide = tide;
   window.islandRoot = islandRoot;
+  window.breakBlockAt = (x, y, z) => player.breakBlockAt(x, y, z);
+  window.placeBlockAt = (x, y, z, s) => player.placeBlockAt(x, y, z, s);
 }
 requestAnimationFrame(loop);
 

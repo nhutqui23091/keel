@@ -4,62 +4,67 @@ import { weightOf, isSolid } from './block-types.js';
 const SMOOTH = 0.08;
 const SPRING = 6.0;
 const DAMP = 0.9;
-const K = 9000; // moment sensitivity: ~20 heavy blocks near edge -> ~15 deg
+const K = 9000;
+
 let tiltX = 0, tiltZ = 0;
 let velX = 0, velZ = 0;
 let capsizeTimer = 0;
 
-// debug tilt offset
 let debugTiltX = 0, debugTiltZ = 0;
 
-// cached COM (recomputed only when world is dirty)
 let cachedWorld = null;
-let cachedCOM = { x: 0, z: 0, weight: 0 };
+let cachedWX = 0, cachedWZ = 0, cachedW = 0;
 let dirty = true;
 
-export function markDirty(world) {
+export function markDirty(world, key, newType, oldType) {
+  if (key && world && cachedWorld === world && !dirty) {
+    const wOld = (oldType != null) ? weightOf(oldType) : 0;
+    const wNew = (newType != null) ? (isSolid(newType) ? weightOf(newType) : 0) : 0;
+    // parse coords
+    const parts = key.split(',');
+    const x = +parts[0], z = +parts[2];
+    cachedWX += x * (wNew - wOld);
+    cachedWZ += z * (wNew - wOld);
+    cachedW += (wNew - wOld);
+    if (world) world._dirty = false;
+    return;
+  }
   dirty = true;
   if (world) world._dirty = true;
+  cachedWorld = null;
 }
 
 export function computeCenterOfMass(world) {
   if (world && world._dirty) dirty = true;
-  if (!dirty && cachedWorld === world) return cachedCOM;
+  if (!dirty && cachedWorld === world) {
+    return { x: cachedW ? cachedWX / cachedW : 0, z: cachedW ? cachedWZ / cachedW : 0, weight: cachedW };
+  }
+  // full recompute
   let wx = 0, wz = 0, wsum = 0;
   for (const [k, type] of world.blocks) {
     if (!isSolid(type)) continue;
     const [x, , z] = k.split(',').map(Number);
     const w = weightOf(type);
-    wx += x * w;
-    wz += z * w;
-    wsum += w;
+    wx += x * w; wz += z * w; wsum += w;
   }
-  cachedCOM = (wsum === 0) ? { x: 0, z: 0, weight: 0 } : { x: wx / wsum, z: wz / wsum, weight: wsum };
+  cachedWX = wx; cachedWZ = wz; cachedW = wsum;
   cachedWorld = world;
   dirty = false;
   if (world) world._dirty = false;
-  return cachedCOM;
+  return { x: wsum ? wx / wsum : 0, z: wsum ? wz / wsum : 0, weight: wsum };
 }
 
 export function resetKeel() {
   tiltX = 0; tiltZ = 0; velX = 0; velZ = 0; capsizeTimer = 0;
   debugTiltX = 0; debugTiltZ = 0;
-  cachedWorld = null; cachedCOM = { x: 0, z: 0, weight: 0 }; dirty = true;
+  cachedWorld = null; cachedWX = 0; cachedWZ = 0; cachedW = 0; dirty = true;
 }
 
 function worldMoment(world) {
-  let wx = 0, wz = 0;
-  for (const [k, type] of world.blocks) {
-    if (!isSolid(type)) continue;
-    const [x, , z] = k.split(',').map(Number);
-    const w = weightOf(type);
-    wx += x * w;
-    wz += z * w;
-  }
-  return { x: wx, z: wz };
+  const com = computeCenterOfMass(world);
+  return { x: com.x * com.weight, z: com.z * com.weight, weight: com.weight };
 }
 
-// Combined delta moment including player (weight 2) and optional extras.
 function deltaMoment(world, opts, extras) {
   const m = worldMoment(world);
   const baseWX = (world && world.baseWX) || 0;
@@ -156,7 +161,7 @@ export function shedLooseBlock(world, mesher, audio) {
   }
   world.blocks.delete(`${best.x},${best.y},${best.z}`);
   if (mesher && mesher.rebuildAt) mesher.rebuildAt(best.x, best.y, best.z);
-  markDirty(world);
+  markDirty(world, `${best.x},${best.y},${best.z}`, null, best.type);
   if (audio && audio.splash) audio.splash();
   return true;
 }

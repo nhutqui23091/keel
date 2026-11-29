@@ -1,48 +1,53 @@
 // Player controls for KEEL: pointer-lock FPS, movement, collision, interaction.
+// Position and velocity are kept in island-LOCAL space; world conversion happens
+// only for the camera and tilt. This keeps the rocking island from pushing the
+// player around.
 import * as THREE from '../vendor/three.module.min.js';
 import { BLOCK, BLOCKS, isSolid, hardnessOf } from './block-types.js';
-import { markDirty, steadyTiltDeg } from './keel-balance.js';
+import { markDirty } from './keel-balance.js';
 
 const HOTBAR_BLOCKS = [BLOCK.BASALT, BLOCK.STONE, BLOCK.DRIFTWOOD, BLOCK.MOSS, BLOCK.SAND, BLOCK.BRASS, BLOCK.LANTERN, BLOCK.CORAL];
 
-function makeRng() { return Math.random; }
+const FIXED_DT = 1 / 120;
+const PLAYER_W = 0.6;
+const PLAYER_H = 1.8;
+const HX = PLAYER_W / 2 - 0.001;
+const HZ = PLAYER_W / 2 - 0.001;
+const HY = PLAYER_H / 2 - 0.001;
+const EPS = 0.001;
 
 export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, getSeaLevel, getTargetHeight, onWin, onMine, onPlace }) {
   const keys = new Set();
   let locked = false;
   let yaw = 0, pitch = 0;
-  const position = new THREE.Vector3(0, 12, 0);
+  const position = new THREE.Vector3(0, 12, 0); // local space
+  const velocity = new THREE.Vector3(); // local space
   function spawnAt(x, y, z, yawVal) {
     position.set(x, y, z);
     velocity.set(0, 0, 0);
     yaw = yawVal || 0;
     pitch = 0;
+    onGround = true;
+    accumulator = 0;
   }
-  const velocity = new THREE.Vector3();
-  let onGround = false;
+  let onGround = true;
   let inWater = false;
 
   const inventory = new Array(8).fill(0);
-  // starting kit
-  inventory[0] = 12; // basalt
-  inventory[1] = 12; // stone
-  inventory[2] = 12; // driftwood
-  inventory[3] = 12; // moss
-  inventory[6] = 3;  // lanterns
+  inventory[0] = 12; inventory[1] = 12; inventory[2] = 12; inventory[3] = 12; inventory[6] = 3;
   let selectedSlot = 0;
   let mining = false;
-  let mineTarget = null; // {x,y,z}
+  let mineTarget = null;
   let mineProgress = 0;
   let mineHardness = 1;
 
-  // outline mesh for targeted block
-  const outlineGeo = new THREE.BoxGeometry(1.02, 1.02, 1.02);
+  // outline mesh (exactly one 1x1x1 block box, aligned to grid)
+  const outlineGeo = new THREE.BoxGeometry(1, 1, 1);
   const outlineMat = new THREE.LineBasicMaterial({ color: 0xffffff });
   const outline = new THREE.LineSegments(new THREE.EdgesGeometry(outlineGeo), outlineMat);
   outline.visible = false;
   islandRoot.add(outline);
 
-  // crosshair
   const cross = document.createElement('div');
   cross.style.cssText = 'position:fixed;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #fff;border-radius:50%;pointer-events:none;z-index:5;mix-blend-mode:difference;';
   document.body.appendChild(cross);
@@ -51,7 +56,6 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   ghost.style.cssText = 'position:fixed;left:50%;top:50%;margin:-28px 0 0 14px;font:12px monospace;pointer-events:none;z-index:7;text-shadow:0 1px 2px #000;';
   document.body.appendChild(ghost);
 
-  // hotbar
   const hotbar = document.createElement('div');
   hotbar.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:8px;background:rgba(0,0,0,0.45);border-radius:8px;z-index:6;pointer-events:none;';
   document.body.appendChild(hotbar);
@@ -63,8 +67,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     icon.style.cssText = 'width:24px;height:24px;border-radius:3px;margin-bottom:2px;';
     const info = document.createElement('div');
     info.style.cssText = 'font-size:9px;line-height:1;';
-    slot.appendChild(icon);
-    slot.appendChild(info);
+    slot.appendChild(icon); slot.appendChild(info);
     hotbar.appendChild(slot);
     slotEls.push({ slot, icon, info });
   }
@@ -73,7 +76,6 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     const info = BLOCKS[id];
     return info && info.colors && info.colors[0] ? '#' + info.colors[0].toString(16).padStart(6, '0') : '#888';
   }
-
   function updateHotbar() {
     for (let i = 0; i < 8; i++) {
       const id = HOTBAR_BLOCKS[i];
@@ -87,7 +89,6 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   }
   updateHotbar();
 
-  // input
   window.addEventListener('keydown', e => {
     keys.add(e.code);
     if (e.code.startsWith('Digit')) {
@@ -96,23 +97,18 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     }
   });
   window.addEventListener('keyup', e => keys.delete(e.code));
-
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
     selectedSlot = (selectedSlot + (e.deltaY > 0 ? 1 : -1) + 8) % 8;
     updateHotbar();
   }, { passive: false });
-
-  canvas.addEventListener('click', () => {
-    if (!locked) canvas.requestPointerLock();
-  });
-  document.addEventListener('pointerlockchange', () => {
-    locked = document.pointerLockElement === canvas;
-  });
+  canvas.addEventListener('click', () => { if (!locked) canvas.requestPointerLock(); });
+  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
   document.addEventListener('mousemove', e => {
     if (!locked) return;
-    yaw -= e.movementX * 0.0022;
-    pitch -= e.movementY * 0.0022;
+    const sens = (window.KEEL_MOUSE_SENS != null) ? window.KEEL_MOUSE_SENS : 1;
+    yaw -= e.movementX * 0.0022 * sens;
+    pitch -= e.movementY * 0.0022 * sens;
     pitch = Math.max(-1.45, Math.min(1.45, pitch));
   });
   canvas.addEventListener('mousedown', e => {
@@ -131,11 +127,13 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     return isSolid(world.blocks.get(`${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`));
   }
 
-  function aabbCollides(localPos) {
-    const hx = 0.3, hz = 0.3, hy = 0.9;
-    const minX = Math.floor(localPos.x - hx), maxX = Math.floor(localPos.x + hx);
-    const minY = Math.floor(localPos.y - hy), maxY = Math.floor(localPos.y + hy);
-    const minZ = Math.floor(localPos.z - hz), maxZ = Math.floor(localPos.z + hz);
+  function collides(pos) {
+    const minX = Math.floor(pos.x - HX + EPS);
+    const maxX = Math.floor(pos.x + HX - EPS);
+    const minY = Math.floor(pos.y - HY + EPS);
+    const maxY = Math.floor(pos.y + HY - EPS);
+    const minZ = Math.floor(pos.z - HZ + EPS);
+    const maxZ = Math.floor(pos.z + HZ - EPS);
     for (let x = minX; x <= maxX; x++)
       for (let y = minY; y <= maxY; y++)
         for (let z = minZ; z <= maxZ; z++) {
@@ -144,18 +142,16 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     return false;
   }
 
-  function toLocal(v) { return islandRoot.worldToLocal(v.clone()); }
-  function toWorld(v) { return islandRoot.localToWorld(v.clone()); }
-
-  // DDA raycast in local space, starting from camera outside any block
+  // DDA raycast in local space
   function raycast() {
     const origin = camera.position.clone();
+    // convert camera world pos to local
+    const oL = islandRoot.worldToLocal(origin.clone());
+    // camera forward in local
     const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-    const oL = toLocal(origin);
     const dL = dir.clone().applyQuaternion(islandRoot.quaternion.clone().invert()).normalize();
 
     const maxDist = 6;
-    // push start point out of any solid block along the ray
     let p = oL.clone();
     let t0 = 0;
     for (let g = 0; g < 40 && t0 < maxDist; g++) {
@@ -177,7 +173,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     let tMaxY = stepY !== 0 ? (stepY > 0 ? (y + 1 - p.y) / Math.abs(dL.y) : (p.y - y) / Math.abs(dL.y)) : Infinity;
     let tMaxZ = stepZ !== 0 ? (stepZ > 0 ? (z + 1 - p.z) / Math.abs(dL.z) : (p.z - z) / Math.abs(dL.z)) : Infinity;
 
-    let dist = 0; // param from p
+    let dist = 0;
     let normal = new THREE.Vector3(0, 0, -1);
     for (let i = 0; i < 256; i++) {
       if (dist > rem) break;
@@ -205,28 +201,57 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     if (isSolid(world.blocks.get(`${nx},${ny},${nz}`))) return;
     const id = HOTBAR_BLOCKS[selectedSlot];
     if (inventory[selectedSlot] <= 0) return;
-    // check player collision
-    const blockMin = new THREE.Vector3(nx, ny, nz);
-    const blockMax = new THREE.Vector3(nx + 1, ny + 1, nz + 1);
-    // player AABB in local space
-    const pLocal = toLocal(position.clone());
-    const hx = 0.3, hz = 0.3, hy = 0.9;
-    const pMin = new THREE.Vector3(pLocal.x - hx, pLocal.y - hy, pLocal.z - hz);
-    const pMax = new THREE.Vector3(pLocal.x + hx, pLocal.y + hy, pLocal.z + hz);
-    // overlap test
-    const overlap = !(blockMax.x <= pMin.x || blockMin.x >= pMax.x ||
-      blockMax.y <= pMin.y || blockMin.y >= pMax.y ||
-      blockMax.z <= pMin.z || blockMin.z >= pMax.z);
+    // collision check
+    const pMin = new THREE.Vector3(position.x - HX, position.y - HY, position.z - HZ);
+    const pMax = new THREE.Vector3(position.x + HX, position.y + HY, position.z + HZ);
+    const bMin = new THREE.Vector3(nx, ny, nz);
+    const bMax = new THREE.Vector3(nx + 1, ny + 1, nz + 1);
+    const overlap = !(bMax.x <= pMin.x || bMin.x >= pMax.x ||
+      bMax.y <= pMin.y || bMin.y >= pMax.y ||
+      bMax.z <= pMin.z || bMin.z >= pMax.z);
     if (overlap) return;
     world.blocks.set(`${nx},${ny},${nz}`, id);
-    mesher.rebuildAt(nx, ny, nz);
-    markDirty(world);
+    if (mesher && mesher.rebuildAt) mesher.rebuildAt(nx, ny, nz);
+    markDirty(world, `${nx},${ny},${nz}`, id, 0);
     inventory[selectedSlot]--;
     updateHotbar();
     if (onPlace) onPlace(id);
-    if (id === BLOCK.LANTERN && getTargetHeight && onWin && ny >= getTargetHeight()) {
-      onWin();
-    }
+    if (id === BLOCK.LANTERN && getTargetHeight && onWin && ny >= getTargetHeight()) onWin();
+  }
+
+  function breakBlockAt(x, y, z) {
+    if (!isSolid(world.blocks.get(`${x},${y},${z}`))) return false;
+    const t = world.blocks.get(`${x},${y},${z}`);
+    const __t2 = world.blocks.get(`${x},${y},${z}`);
+    world.blocks.delete(`${x},${y},${z}`);
+    if (mesher && mesher.rebuildAt) mesher.rebuildAt(x, y, z);
+    markDirty(world, `${x},${y},${z}`, 0, __t2);
+    const slot = HOTBAR_BLOCKS.indexOf(t);
+    if (slot >= 0) { inventory[slot]++; updateHotbar(); }
+    if (onMine) onMine(t);
+    return true;
+  }
+
+  function placeBlockAt(x, y, z, slotIdx) {
+    slotIdx = (slotIdx == null) ? selectedSlot : slotIdx;
+    if (isSolid(world.blocks.get(`${x},${y},${z}`))) return false;
+    const id = HOTBAR_BLOCKS[slotIdx];
+    if (inventory[slotIdx] <= 0) return false;
+    const pMin = new THREE.Vector3(position.x - HX, position.y - HY, position.z - HZ);
+    const pMax = new THREE.Vector3(position.x + HX, position.y + HY, position.z + HZ);
+    const bMin = new THREE.Vector3(x, y, z);
+    const bMax = new THREE.Vector3(x + 1, y + 1, z + 1);
+    const overlap = !(bMax.x <= pMin.x || bMin.x >= pMax.x ||
+      bMax.y <= pMin.y || bMin.y >= pMax.y ||
+      bMax.z <= pMin.z || bMin.z >= pMax.z);
+    if (overlap) return false;
+    world.blocks.set(`${x},${y},${z}`, id);
+    if (mesher && mesher.rebuildAt) mesher.rebuildAt(x, y, z);
+    markDirty(world, `${x},${y},${z}`, id, 0);
+    inventory[slotIdx]--;
+    updateHotbar();
+    if (onPlace) onPlace(id);
+    return true;
   }
 
   function respawn() {
@@ -235,14 +260,15 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     position.set(edge, h + 2, 0);
     yaw = Math.PI / 2;
     velocity.set(0, 0, 0);
-    // lose 20% inventory
+    onGround = true;
     for (let i = 0; i < 8; i++) inventory[i] = Math.floor(inventory[i] * 0.8);
     updateHotbar();
   }
 
-  function update(dt) {
+  let accumulator = 0;
+
+  function step(dt) {
     const seaLevel = getSeaLevel();
-    // movement input
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const move = new THREE.Vector3();
@@ -254,14 +280,24 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
 
     inWater = position.y < seaLevel + 1.0;
 
-    let speed = keys.has('ShiftLeft') ? 6.5 : 4.0;
+    const sprint = keys.has('ShiftLeft');
+    let speed = sprint ? 4.5 * 1.6 : 4.5;
     if (inWater) speed = 2.2;
 
-    // horizontal velocity
-    velocity.x = move.x * speed;
-    velocity.z = move.z * speed;
+    const targetX = move.x * speed;
+    const targetZ = move.z * speed;
+    const accel = onGround ? 12 : 6;
+    const decel = onGround ? 14 : 4;
+    function approach(cur, tgt, dt) {
+      const rate = (Math.abs(tgt) > Math.abs(cur)) ? accel : decel;
+      const diff = tgt - cur;
+      const stepAmt = rate * dt;
+      if (Math.abs(diff) <= stepAmt) return tgt;
+      return cur + Math.sign(diff) * stepAmt;
+    }
+    velocity.x = approach(velocity.x, targetX, dt);
+    velocity.z = approach(velocity.z, targetZ, dt);
 
-    // gravity / swim vertical
     if (inWater) {
       if (keys.has('Space')) velocity.y += 12 * dt;
       else if (keys.has('ShiftLeft')) velocity.y -= 12 * dt;
@@ -276,54 +312,61 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       }
     }
 
-    // integrate with collision per axis
-    const localPos = toLocal(position.clone());
-
-    // Transform velocity and position to local space for collision.
-    const velLocal = velocity.clone().applyQuaternion(islandRoot.quaternion.clone().invert());
-    const posLocal = toLocal(position.clone());
+    // auto step-up helper
+    function tryHorizontal(axis, delta) {
+      const pos = position.clone();
+      pos[axis] += delta;
+      if (!collides(pos)) { position[axis] = pos[axis]; return true; }
+      // attempt step up one block if on ground
+      if (onGround && axis !== 'y') {
+        const raised = position.clone();
+        raised.y += 1;
+        if (!collides(raised)) {
+          const raisedMoved = raised.clone();
+          raisedMoved[axis] += delta;
+          if (!collides(raisedMoved)) {
+            position.copy(raisedMoved);
+            // smooth lift: give small upward velocity
+            velocity.y = Math.max(velocity.y, 2.5);
+            return true;
+          }
+        }
+      }
+      return false;
+    }
 
     // X axis
-    posLocal.x += velLocal.x * dt;
-    if (aabbCollides(posLocal)) {
-      posLocal.x -= velLocal.x * dt;
-      velLocal.x = 0;
-    }
-    // Y
-    posLocal.y += velLocal.y * dt;
-    if (aabbCollides(posLocal)) {
-      const wasFalling = velLocal.y < 0;
-      posLocal.y -= velLocal.y * dt;
-      if (wasFalling) onGround = true;
+    const dx = velocity.x * dt;
+    if (!tryHorizontal('x', dx)) velocity.x = 0;
+    // Y axis
+    const dy = velocity.y * dt;
+    const newY = position.y + dy;
+    const testY = position.clone(); testY.y = newY;
+    if (collides(testY)) {
+      if (velocity.y < 0) onGround = true;
       else onGround = false;
-      velLocal.y = 0;
+      velocity.y = 0;
     } else {
+      position.y = newY;
       onGround = false;
     }
-    // Z
-    posLocal.z += velLocal.z * dt;
-    if (aabbCollides(posLocal)) {
-      posLocal.z -= velLocal.z * dt;
-      velLocal.z = 0;
-    }
+    // Z axis
+    const dz = velocity.z * dt;
+    if (!tryHorizontal('z', dz)) velocity.z = 0;
 
-    // transform back
-    const newPos = toWorld(posLocal);
-    position.copy(newPos);
-    // velocity back
-    velocity.copy(velLocal.applyQuaternion(islandRoot.quaternion));
-
-    // respawn if fell into sea far away
+    // respawn
     const horiz = Math.hypot(position.x, position.z);
     const radius = world.radius || 28;
-    if (position.y < seaLevel - 6 && horiz > radius + 6) {
-      respawn();
-    }
-    // also if too low
+    const seaLevelNow = getSeaLevel();
+    if (position.y < seaLevelNow - 6 && horiz > radius + 6) respawn();
     if (position.y < -40) respawn();
 
-    // camera placement
-    camera.position.copy(position).add(new THREE.Vector3(0, 0.7, 0));
+    // camera placement (world space)
+    const worldPos = islandRoot.localToWorld(position.clone());
+    camera.position.copy(worldPos).add(new THREE.Vector3(0, 0.7, 0).applyQuaternion(islandRoot.quaternion));
+    // Actually camera offset in world up; simpler:
+    camera.position.copy(worldPos);
+    camera.position.y += 0.7;
     camera.rotation.order = 'YXZ';
     camera.rotation.y = yaw;
     camera.rotation.x = pitch;
@@ -334,31 +377,21 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       outline.visible = true;
       outline.position.set(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5);
       outline.material.color.setHex(mining ? 0xff4444 : 0xffffff);
-      // mining progress
       if (mining) {
         const type = world.blocks.get(`${hit.x},${hit.y},${hit.z}`);
-        const seaLevel = getSeaLevel ? getSeaLevel() : -2;
-        if (hit.y < seaLevel) { mineProgress = 0; mineTarget = null; }
+        const sl = getSeaLevel ? getSeaLevel() : -2;
+        if (hit.y < sl) { mineProgress = 0; mineTarget = null; }
         else {
-        const h = hardnessOf(type) || 1;
-        if (mineTarget && (mineTarget.x !== hit.x || mineTarget.y !== hit.y || mineTarget.z !== hit.z)) {
-          mineProgress = 0;
-        }
-        mineTarget = { x: hit.x, y: hit.y, z: hit.z };
-        mineHardness = h;
-        mineProgress += dt * (1 / h);
-        if (mineProgress >= 1) {
-          // mine
-          const t = world.blocks.get(`${hit.x},${hit.y},${hit.z}`);
-          world.blocks.delete(`${hit.x},${hit.y},${hit.z}`);
-          mesher.rebuildAt(hit.x, hit.y, hit.z);
-          markDirty(world);
-          const slot = HOTBAR_BLOCKS.indexOf(t);
-          if (slot >= 0) { inventory[slot]++; updateHotbar(); }
-          if (onMine) onMine(t);
-          mineProgress = 0;
-          mineTarget = null;
-        }
+          const h = hardnessOf(type) || 1;
+          if (mineTarget && (mineTarget.x !== hit.x || mineTarget.y !== hit.y || mineTarget.z !== hit.z)) mineProgress = 0;
+          mineTarget = { x: hit.x, y: hit.y, z: hit.z };
+          mineHardness = h;
+          mineProgress += dt * (1 / h);
+          if (mineProgress >= 1) {
+            breakBlockAt(hit.x, hit.y, hit.z);
+            mineProgress = 0;
+            mineTarget = null;
+          }
         }
       } else {
         mineProgress = 0;
@@ -369,19 +402,15 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       mineTarget = null;
     }
 
-    // ghost preview of tilt change if placed
+    // ghost preview
     const id = HOTBAR_BLOCKS[selectedSlot];
     if (inventory[selectedSlot] > 0 && hit && id) {
       const px = hit.x + hit.normal.x;
       const py = hit.y + hit.normal.y;
       const pz = hit.z + hit.normal.z;
-      const localPos = toLocal(position.clone());
-      const cur = steadyTiltDeg(world, { playerLocal: localPos, driftX: 0, driftZ: 0 });
-      const proj = steadyTiltDeg(world, { playerLocal: localPos, driftX: 0, driftZ: 0 }, [{ x: px, y: py, z: pz, type: id }]);
-      const delta = proj - cur;
       ghost.style.display = 'block';
-      ghost.textContent = `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}°`;
-      ghost.style.color = delta < 0 ? '#2ecc71' : '#e74c3c';
+      ghost.textContent = `+${(BLOCKS[id].weight)}⚖`;
+      ghost.style.color = '#fff';
     } else {
       ghost.style.display = 'none';
     }
@@ -389,7 +418,18 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     updateHotbar();
   }
 
-  // expose for main/hud
+  function update(dt) {
+    dt = Math.min(0.05, dt);
+    accumulator += dt;
+    let steps = 0;
+    while (accumulator >= FIXED_DT && steps < 8) {
+      step(FIXED_DT);
+      accumulator -= FIXED_DT;
+      steps++;
+    }
+    if (accumulator > 0.1) accumulator = 0;
+  }
+
   function spawn(x, y, z, yawVal) { spawnAt(x, y, z, yawVal); }
   function addInventory(slot, count) {
     if (slot < 0 || slot >= 8) return;
@@ -397,16 +437,13 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     updateHotbar();
   }
   function refreshHotbar() { updateHotbar(); }
-  return {
-    update,
-    position,
-    velocity,
-    inventory,
+  const api = {
+    update, position, velocity, inventory,
     selectedSlot: () => selectedSlot,
     get locked() { return locked; },
-    addInventory,
-    refreshHotbar,
-    spawnAt,
-    spawn,
+    addInventory, refreshHotbar, spawnAt, spawn,
+    breakBlockAt, placeBlockAt,
   };
+  if (typeof window !== 'undefined') window.player = api;
+  return api;
 }

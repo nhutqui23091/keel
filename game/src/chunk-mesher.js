@@ -4,7 +4,8 @@ import { BLOCK, BLOCKS, isSolid } from './block-types.js';
 
 const CHUNK = 16;
 const TILE = 16;
-const TILES = 9; // block ids 0..8
+const BLOCKS_COUNT = 9;
+const TILES = BLOCKS_COUNT * 2; // top + side per block
 
 function rngFor(seed) {
   let a = seed >>> 0;
@@ -16,8 +17,15 @@ function rngFor(seed) {
   };
 }
 
-function hexToRgb(hex) {
-  return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
+function hexToRgb(hex) { return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]; }
+
+function topColorFor(id) {
+  if (id === BLOCK.MOSS) return [120, 195, 80];
+  if (id === BLOCK.SAND) return [225, 210, 140];
+  const info = BLOCKS[id];
+  const base = (info && info.colors && info.colors[0]) || 0x888888;
+  const [r, g, b] = hexToRgb(base);
+  return [Math.min(255, r + 40), Math.min(255, g + 50), Math.min(255, b + 25)];
 }
 
 function buildAtlas() {
@@ -32,39 +40,57 @@ function buildAtlas() {
   ectx.fillStyle = '#000000';
   ectx.fillRect(0, 0, emCanvas.width, emCanvas.height);
 
-  for (let id = 0; id < TILES; id++) {
+  for (let tile = 0; tile < TILES; tile++) {
+    const id = Math.floor(tile / 2);
+    const isTop = (tile % 2 === 0);
     const info = BLOCKS[id];
-    const ox = id * TILE;
+    const ox = tile * TILE;
     if (!info || id === BLOCK.AIR) {
       ctx.fillStyle = 'rgba(0,0,0,0)';
       ctx.fillRect(ox, 0, TILE, TILE);
       continue;
     }
-    const r = rngFor(id * 997 + 1);
-    const base = info.colors[0] ?? 0x888888;
-    const [br, bg, bb] = hexToRgb(base);
-    // base fill with per-pixel noise
+    const r = rngFor(id * 997 + (isTop ? 1 : 2));
+    const base = isTop ? topColorFor(id) : hexToRgb(info.colors[0] ?? 0x888888);
+    const [br, bg, bb] = base;
     for (let y = 0; y < TILE; y++) {
       for (let x = 0; x < TILE; x++) {
         const v = r();
-        const ci = Math.floor(v * info.colors.length);
-        const c = info.colors[ci] ?? base;
-        const [cr, cg, cb] = hexToRgb(c);
+        const ci = Math.floor(v * (info.colors.length || 1));
+        const c = isTop ? base : hexToRgb(info.colors[ci] ?? info.colors[0]);
+        const [cr, cg, cb] = c;
         const shade = 0.85 + (r() - 0.5) * 0.3;
         ctx.fillStyle = `rgb(${Math.round(cr * shade)},${Math.round(cg * shade)},${Math.round(cb * shade)})`;
         ctx.fillRect(ox + x, y, 1, 1);
+      }
+    }
+    // tufts for moss top
+    if (isTop && id === BLOCK.MOSS) {
+      for (let i = 0; i < 12; i++) {
+        const x = Math.floor(r() * TILE);
+        const y = Math.floor(r() * TILE);
+        ctx.fillStyle = `rgb(${60 + Math.floor(r() * 40)},${140 + Math.floor(r() * 60)},${40 + Math.floor(r() * 30)})`;
+        ctx.fillRect(ox + x, y, 1, 1);
+      }
+    }
+    // grain for driftwood side
+    if (!isTop && id === BLOCK.DRIFTWOOD) {
+      for (let y = 0; y < TILE; y++) {
+        if (r() < 0.3) {
+          ctx.fillStyle = 'rgba(0,0,0,0.25)';
+          ctx.fillRect(ox, y, TILE, 1);
+        }
       }
     }
     // speckles
     for (let i = 0; i < 18; i++) {
       const x = Math.floor(r() * TILE);
       const y = Math.floor(r() * TILE);
-      const c = info.colors[Math.floor(r() * info.colors.length)] ?? base;
+      const c = info.colors[Math.floor(r() * info.colors.length)] ?? info.colors[0];
       const [cr, cg, cb] = hexToRgb(c);
       ctx.fillStyle = `rgb(${Math.min(255, cr + 30)},${Math.min(255, cg + 30)},${Math.min(255, cb + 30)})`;
       ctx.fillRect(ox + x, y, 1, 1);
     }
-    // darker edges
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.fillRect(ox, 0, TILE, 1);
     ctx.fillRect(ox, TILE - 1, TILE, 1);
@@ -73,7 +99,6 @@ function buildAtlas() {
 
     if (info.emissive) {
       const [er, eg, eb] = hexToRgb(info.emissive);
-      // glow center
       for (let y = 4; y < 12; y++) {
         for (let x = 4; x < 12; x++) {
           const d = Math.hypot(x - 7.5, y - 7.5);
@@ -97,18 +122,18 @@ function buildAtlas() {
 }
 
 const FACES = [
-  { dir: [1, 0, 0], corners: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], uvs: [[1,1],[1,0],[0,0],[0,1]] },
-  { dir: [-1, 0, 0], corners: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], uvs: [[1,1],[1,0],[0,0],[0,1]] },
-  { dir: [0, 1, 0], corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], uvs: [[0,1],[1,1],[1,0],[0,0]] },
-  { dir: [0, -1, 0], corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], uvs: [[0,0],[1,0],[1,1],[0,1]] },
-  { dir: [0, 0, 1], corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], uvs: [[0,1],[1,1],[1,0],[0,0]] },
-  { dir: [0, 0, -1], corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], uvs: [[0,1],[1,1],[1,0],[0,0]] },
+  { dir: [1, 0, 0], corners: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], uvs: [[1, 1], [1, 0], [0, 0], [0, 1]], top: false },
+  { dir: [-1, 0, 0], corners: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], uvs: [[1, 1], [1, 0], [0, 0], [0, 1]], top: false },
+  { dir: [0, 1, 0], corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], uvs: [[0, 1], [1, 1], [1, 0], [0, 0]], top: true },
+  { dir: [0, -1, 0], corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], uvs: [[0, 0], [1, 0], [1, 1], [0, 1]], top: false },
+  { dir: [0, 0, 1], corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], uvs: [[0, 1], [1, 1], [1, 0], [0, 0]], top: false },
+  { dir: [0, 0, -1], corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], uvs: [[0, 1], [1, 1], [1, 0], [0, 0]], top: false },
 ];
 
 export function createChunkMesher(world) {
   const { tex, emTex } = buildAtlas();
   const material = new THREE.MeshStandardMaterial({
-    map: tex, emissiveMap: emTex, emissive: 0xffffff, emissiveIntensity: 0.7,
+    map: tex, emissiveMap: emTex, emissive: 0xffffff, emissiveIntensity: 0.9,
     roughness: 0.85, metalness: 0.05, vertexColors: true,
   });
 
@@ -116,12 +141,37 @@ export function createChunkMesher(world) {
   const group = new THREE.Group();
   group.name = 'islandRoot';
 
+  const rebuildQueue = new Set();
+
   function chunkKey(cx, cz) { return `${cx},${cz}`; }
   function chunkOf(x, z) { return [Math.floor(x / CHUNK), Math.floor(z / CHUNK)]; }
 
   function hasBlock(x, y, z) {
     if (y < 0) return false;
     return isSolid(world.blocks.get(`${x},${y},${z}`));
+  }
+
+  function aoAt(x, y, z, faceDir, corner) {
+    // simple AO: count solid neighbors around vertex
+    let solid = 0;
+    const [dx, dy, dz] = faceDir;
+    // base vertex position
+    const px = x + (corner[0] ? 1 : 0);
+    const py = y + (corner[1] ? 1 : 0);
+    const pz = z + (corner[2] ? 1 : 0);
+    // sample 3 adjacent cells
+    const samples = [
+      [px + dx, py, pz],
+      [px, py + dy, pz],
+      [px, py, pz + dz],
+    ];
+    for (const [sx, sy, sz] of samples) {
+      if (hasBlock(sx, sy, sz)) solid++;
+    }
+    // also diagonal
+    if (hasBlock(px + dx, py + dy, pz) && hasBlock(px + dx, py, pz) && hasBlock(px, py + dy, pz)) solid += 1;
+    const ao = 1 - Math.min(0.65, solid * 0.18);
+    return ao;
   }
 
   function buildChunk(cx, cz) {
@@ -146,15 +196,15 @@ export function createChunkMesher(world) {
         for (let y = 0; y <= maxY; y++) {
           const type = world.blocks.get(`${x},${y},${z}`);
           if (!isSolid(type)) continue;
-          const tile = type;
-          const u0 = tile / TILES;
-          const u1 = (tile + 1) / TILES;
           const drowned = y < seaLevel;
           const cf = drowned ? 0.45 : 1.0;
           for (const face of FACES) {
             const [dx, dy, dz] = face.dir;
             const nx = x + dx, ny = y + dy, nz = z + dz;
             if (hasBlock(nx, ny, nz)) continue;
+            const tile = type * 2 + (face.top ? 0 : 1);
+            const u0 = tile / TILES;
+            const u1 = (tile + 1) / TILES;
             const nrm = face.dir;
             for (let i = 0; i < 4; i++) {
               const [ox, oy, oz] = face.corners[i];
@@ -164,7 +214,9 @@ export function createChunkMesher(world) {
               const u = u0 + (u1 - u0) * uu;
               const v = vv;
               uvs.push(u, v);
-              colors.push(cf, cf, cf);
+              const ao = aoAt(x, y, z, face.dir, face.corners[i]);
+              const sh = cf * ao;
+              colors.push(sh, sh, sh);
             }
             indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
             vi += 4;
@@ -221,15 +273,44 @@ export function createChunkMesher(world) {
     }
   }
 
-  function rebuildAt(x, y, z) {
-    const [cx, cz] = chunkOf(x, z);
-    rebuildChunk(cx, cz);
-    const lx = x - cx * CHUNK, lz = z - cz * CHUNK;
-    if (lx === 0) rebuildChunk(cx - 1, cz);
-    if (lx === CHUNK - 1) rebuildChunk(cx + 1, cz);
-    if (lz === 0) rebuildChunk(cx, cz - 1);
-    if (lz === CHUNK - 1) rebuildChunk(cx, cz + 1);
+  function enqueueChunk(cx, cz) {
+    rebuildQueue.add(chunkKey(cx, cz));
   }
 
-  return { group, material, atlas: tex, chunks, buildAll, rebuildChunk, rebuildAt, chunkOf, CHUNK };
+  function rebuildAt(x, y, z) {
+    const [cx, cz] = chunkOf(x, z);
+    enqueueChunk(cx, cz);
+    const lx = x - cx * CHUNK, lz = z - cz * CHUNK;
+    if (lx === 0) enqueueChunk(cx - 1, cz);
+    if (lx === CHUNK - 1) enqueueChunk(cx + 1, cz);
+    if (lz === 0) enqueueChunk(cx, cz - 1);
+    if (lz === CHUNK - 1) enqueueChunk(cx, cz + 1);
+  }
+
+  function requestRebuildAll() {
+    let minCx = Infinity, maxCx = -Infinity, minCz = Infinity, maxCz = -Infinity;
+    for (const k of world.blocks.keys()) {
+      const [x, , z] = k.split(',').map(Number);
+      const [cx, cz] = chunkOf(x, z);
+      minCx = Math.min(minCx, cx); maxCx = Math.max(maxCx, cx);
+      minCz = Math.min(minCz, cz); maxCz = Math.max(maxCz, cz);
+    }
+    for (let cx = minCx; cx <= maxCx; cx++)
+      for (let cz = minCz; cz <= maxCz; cz++)
+        rebuildQueue.add(chunkKey(cx, cz));
+  }
+
+  function processRebuilds(maxPerFrame = 2) {
+    let n = 0;
+    for (const key of Array.from(rebuildQueue)) {
+      if (n >= maxPerFrame) break;
+      rebuildQueue.delete(key);
+      const [cx, cz] = key.split(',').map(Number);
+      rebuildChunk(cx, cz);
+      n++;
+    }
+    return n;
+  }
+
+  return { group, material, atlas: tex, chunks, buildAll, rebuildChunk, rebuildAt, chunkOf, CHUNK, enqueueChunk, requestRebuildAll, processRebuilds, rebuildQueue };
 }
