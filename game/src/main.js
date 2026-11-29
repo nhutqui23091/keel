@@ -303,18 +303,18 @@ if (shotParam) {
       return m;
     };
     for (let y = -1; y <= 1; y++) {
-      for (let x = 27; x <= 28; x++) {
-        for (let z = 23; z <= 24; z++) prop.add(shotCube(BLOCK.STONE, x, y, z));
+      for (let x = 34; x <= 35; x++) {
+        for (let z = 26; z <= 27; z++) prop.add(shotCube(BLOCK.STONE, x, y, z));
       }
     }
-    for (let x = 27; x <= 28; x++) {
-      for (let z = 23; z <= 24; z++) prop.add(shotCube(BLOCK.MOSS, x, 2, z));
+    for (let x = 34; x <= 35; x++) {
+      for (let z = 26; z <= 27; z++) prop.add(shotCube(BLOCK.MOSS, x, 2, z));
     }
     // crack marks on the face turned toward the camera
     const crackMat = new THREE.MeshBasicMaterial({ color: 0x0a0806 });
     for (const [dy, dz, len, rot] of [[0.08, -0.12, 0.62, 0.45], [-0.16, 0.14, 0.52, -0.8], [0.3, 0.22, 0.36, 0.15], [-0.32, -0.22, 0.34, 1.15], [0.0, 0.0, 0.7, 2.0]]) {
       const mk = new THREE.Mesh(new THREE.BoxGeometry(0.06, len, 0.05), crackMat);
-      mk.position.set(29.04, 3.0 + dy, 24.5 + dz);
+      mk.position.set(35.04, 3.0 + dy, 27.5 + dz);
       mk.rotation.x = rot;
       prop.add(mk);
     }
@@ -326,14 +326,14 @@ if (shotParam) {
         new THREE.BoxGeometry(s, s, s),
         new THREE.MeshBasicMaterial({ color: chipCols[i % chipCols.length] }),
       );
-      chip.position.set(29.1 + (i % 4) * 0.2, 3.1 + (i % 5) * 0.3, 24.05 + (i % 3) * 0.36);
+      chip.position.set(35.1 + (i % 4) * 0.2, 3.1 + (i % 5) * 0.3, 27.05 + (i % 3) * 0.36);
       chip.rotation.set(i, i * 0.7, i * 0.3);
       prop.add(chip);
     }
     scene.add(prop);
     player.showGhost('-1.2\u00b0', '#2ecc71');
-    camera.position.set(38, 2, 26);
-    camera.lookAt(10, 8, 0);
+    camera.position.set(48, 4, 32);
+    camera.lookAt(8, 8, 0);
     gameState = STATE.PLAYING;
     player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
   }
@@ -377,14 +377,14 @@ if (shotParam) {
     camera.lookAt(0, 6, 0);
     gameState = STATE.GAMEOVER;
     const st = document.getElementById('capsize-stats');
-    if (st) st.innerHTML = `Score: ${Math.floor(score)}<br/>Time: 0s`;
+    if (st) st.innerHTML = `Score: ${Math.floor(score)}<br/>Time: 47s<br/>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}&deg;`;
     capsizePanel.style.display = 'flex';
   }
   if (shotParam === '4') {
     hideHud();
     player.setUiVisible(false);
     gameState = STATE.TITLE;
-    screens.show(`<h1 class='keel-logo' style='font-size:132px;'>KEEL</h1><p class='keel-tag' style='font-size:30px;'>Build high. Stay balanced. Don't capsize.</p><p class='keel-enter' style='font-size:38px;'>Press ENTER to start</p><div style='height:190px;'></div>`);
+    screens.show(`<h1 class='keel-logo' style='font-size:132px;color:#ffd27f;background:none;-webkit-background-clip:unset;background-clip:unset;text-shadow:0 3px 0 #000;'>KEEL</h1><p class='keel-tag' style='font-size:26px;'>Build high. Stay balanced. Don't capsize.</p><div class='keel-rules' style='font-size:26px;'>⚖ weight → tilt → 💥 capsize</div><p class='keel-controls' style='font-size:16px;'>WASD move · Space jump · Shift sprint<br/>LMB mine (hold) · RMB place · 1-8 / wheel hotbar<br/>Esc pause</p><p class='keel-enter' style='font-size:38px;'>Press ENTER to start</p><div style='height:150px;'></div>`);
   }
 }
 
@@ -600,13 +600,13 @@ function loop(now) {
       if (capsizeTimer >= 2.0) {
         gameState = STATE.GAMEOVER;
         const stats = document.getElementById('capsize-stats');
-        if (stats) stats.innerHTML = `Score: ${Math.floor(score)}<br/>Time: ${Math.floor(capsizeStart)}s`;
+        if (stats) stats.innerHTML = `Score: ${Math.floor(score)}<br/>Time: ${Math.floor(capsizeStart)}s<br/>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}&deg;`;
         capsizePanel.style.display = 'flex';
       }
     }
     if (shotParam === '1') {
-      camera.position.set(38, 2, 26);
-      camera.lookAt(10, 8, 0);
+      camera.position.set(48, 4, 32);
+      camera.lookAt(8, 8, 0);
     } else if (shotParam === '2') {
       camera.position.set(52, 34, 26);
       camera.lookAt(-2, 4, 0);

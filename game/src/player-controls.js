@@ -625,7 +625,13 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   }
   function showGhost(text, color) {
     ghost.style.display = 'block';
-    ghost.style.font = '700 22px monospace';
+    ghost.style.font = '700 26px monospace';
+    ghost.style.background = 'rgba(8,16,28,0.72)';
+    ghost.style.padding = '4px 12px';
+    ghost.style.borderRadius = '8px';
+    ghost.style.border = '1px solid ' + (color || '#2ecc71');
+    ghost.style.marginLeft = '-14px';
+    ghost.style.marginTop = '-38px';
     ghost.textContent = text;
     ghost.style.color = color || '#2ecc71';
   }
