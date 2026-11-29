@@ -597,8 +597,6 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     } else {
       ghost.style.display = 'none';
     }
-
-    updateHotbar();
   }
 
   function update(dt) {

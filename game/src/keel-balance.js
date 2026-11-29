@@ -160,6 +160,7 @@ export function shedLooseBlock(world, mesher, audio) {
     if (c.y > best.y || (c.y === best.y && c.drop > best.drop)) best = c;
   }
   world.blocks.delete(`${best.x},${best.y},${best.z}`);
+  world.rev = (world.rev || 0) + 1;
   if (mesher && mesher.rebuildAt) mesher.rebuildAt(best.x, best.y, best.z);
   markDirty(world, `${best.x},${best.y},${best.z}`, null, best.type);
   if (audio && audio.splash) audio.splash();

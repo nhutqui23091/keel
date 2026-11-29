@@ -366,10 +366,18 @@ window.addEventListener('click', () => {
   }
 });
 
+// Cached maximum height: rescanned only after a block edit bumps world.rev (the HUD asks every frame).
+let heightRev = -1;
+let heightValue = 0;
 function maxHeight() {
-  let m = 0;
-  for (const k of world.blocks.keys()) { const y = +k.split(',')[1]; if (y + 1 > m) m = y + 1; }
-  return m;
+  const rev = world.rev || 0;
+  if (rev !== heightRev) {
+    heightRev = rev;
+    let m = 0;
+    for (const k of world.blocks.keys()) { const y = +k.split(',')[1]; if (y + 1 > m) m = y + 1; }
+    heightValue = m;
+  }
+  return heightValue;
 }
 
 function loop(now) {
