@@ -9,8 +9,8 @@ mkdirSync(outDir, { recursive: true });
 
 const shots = [
   { shot: '1', file: '01-cover.png' },
-  { shot: '2', file: '02-balance.png' },
-  { shot: '3', file: '03-dive.png' },
+  { shot: '2', file: '02-dive.png' },
+  { shot: '3', file: '03-capsized.png' },
   { shot: '4', file: '04-title.png' },
 ];
 

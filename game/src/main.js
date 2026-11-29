@@ -207,16 +207,21 @@ if (shotParam) {
   if (shotParam === '2') {
     screens.hide();
     forceTilt(15);
-    camera.position.set(22, spawnH + 8, 18);
-    camera.lookAt(0, spawnH + 2, 0);
+    camera.position.set(26, spawnH + 7, 20);
+    camera.lookAt(4, spawnH + 2, 0);
     gameState = STATE.PLAYING;
     setTimeout(() => { if (window.tide) window.tide.forceDive(); }, 200);
   }
   if (shotParam === '3') {
     screens.hide();
     forceTilt(35);
+    islandRoot.rotation.x = 35 * Math.PI / 180;
+    maxTilt = 35;
+    maxH = 23;
+    score = 40;
+    updateScoreUI();
     gameState = STATE.GAMEOVER;
-    screens.show(`<h1>CAPSIZED</h1><p>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}°<br/>Time: ${Math.floor(lastElapsed)}s<br/>Score: ${Math.floor(score)}<br/>Best: ${best}</p><p>Press R to restart.</p>`);
+    screens.show(`<h1>CAPSIZED</h1><p>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}°<br/>Time: 0s<br/>Score: ${Math.floor(score)}<br/>Best: ${best}</p><p>Press R to restart.</p>`);
   }
   if (shotParam === '4') {
     gameState = STATE.TITLE;
@@ -406,8 +411,8 @@ function loop(now) {
       camera.position.set(28, spawnH + 10, 24);
       camera.lookAt(0, spawnH + 4, 0);
     } else if (shotParam === '2') {
-      camera.position.set(22, spawnH + 8, 18);
-      camera.lookAt(0, spawnH + 2, 0);
+      camera.position.set(26, spawnH + 7, 20);
+      camera.lookAt(4, spawnH + 2, 0);
     } else if (shotParam === '3') {
       camera.position.set(22, spawnH + 8, 18);
       camera.lookAt(0, spawnH + 2, 0);
