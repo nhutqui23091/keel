@@ -211,6 +211,10 @@ const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', GAMEOVER: 
 let gameState = STATE.TITLE;
 
 let score = 0;
+// score is always the sum of these four lines, shown on both end screens
+const runStats = { height: 0, balance: 0, build: 0, crates: 0, time: 0 };
+let inRedTilt = false;
+let savedByMoss = false;
 let best = +localStorage.getItem('keel_best') || 0;
 let scoreTimer = 0;
 let lastSeaFloor = Math.floor(world.seaLevel);
@@ -219,6 +223,28 @@ let maxTilt = 0;
 let maxH = initialHeight;
 let tutorialStep = 0;
 const tutorialHints = ['Hint: hold LMB to mine a block', 'Hint: RMB to place a block', 'Hint: watch the keel gauge', 'Hint: reach the golden beam'];
+
+function floatMossCount() {
+  let n = 0;
+  for (const [, t] of world.blocks) if (t === BLOCK.FLOAT_MOSS) n++;
+  return n;
+}
+
+function badgesEarned() {
+  return [
+    { name: 'Steady Keel', ok: maxTilt <= 10, hint: 'never past 10\u00b0' },
+    { name: 'Brass Hauler', ok: brassEarned >= 5, hint: '5 brass' },
+    { name: 'Saved by Moss', ok: savedByMoss, hint: 'float-moss pulled you back' },
+  ];
+}
+
+function breakdownHTML() {
+  const row = (label, value) => `<div><span>${label}</span><b>+${value}</b></div>`;
+  const badges = badgesEarned()
+    .map((b) => `<span class="badge ${b.ok ? 'on' : 'off'}">${b.ok ? '\u2605' : '\u2606'} ${b.name}</span>`)
+    .join('');
+  return `<div class="breakdown">${row('Height', runStats.height)}${row('Balance', runStats.balance)}${row('Build', runStats.build)}${row('Crates', runStats.crates)}${row('Time', runStats.time)}<div class="breakdown-total"><span>Total</span><b>${Math.floor(score)}</b></div></div><div class="badges">${badges}</div>`;
+}
 
 function updateScoreUI() {
   const sv = document.getElementById('hud-score-val');
@@ -290,6 +316,7 @@ function removeCrateGlow(x, y, z) {
 
 function openCrate(x, y, z) {
   score += 75;
+  runStats.crates += 75;
   cratesOpened++;
   brassEarned += 2;
   player.addInventory(5, 2);
@@ -310,12 +337,13 @@ const player = createPlayerControls({
   onMine: (type, mx, my, mz) => {
     audio.tock();
     score += 2;
+    runStats.build += 2;
     showPopup('+2');
     updateScoreUI();
     if (type === BLOCK.CRATE) openCrate(mx, my, mz);
     if (tutorialStep === 0) tutorialStep = 1;
   },
-  onPlace: (type) => { audio.thunk(); score += 1; showPopup('+1'); updateScoreUI(); if (tutorialStep === 1) tutorialStep = 2; },
+  onPlace: (type) => { audio.thunk(); score += 1; runStats.build += 1; showPopup('+1'); updateScoreUI(); if (tutorialStep === 1) tutorialStep = 2; },
 });
 
 // spawn on island edge, raised, looking across island toward sea
@@ -403,6 +431,7 @@ if (shotParam) {
     scene.add(prop);
     placeCrateAt(16, 10);
     placeCrateAt(10, 15);
+    placeCrateAt(21, 3);
     player.showGhost('-1.2\u00b0', '#2ecc71');
     camera.position.set(48, 4, 32);
     camera.lookAt(8, 8, 0);
@@ -425,7 +454,14 @@ if (shotParam) {
     islandRoot.rotation.x = 52 * Math.PI / 180;
     maxTilt = 52;
     maxH = 23;
-    score = 40;
+    runStats.height = 620;
+    runStats.balance = 140;
+    runStats.build = 80;
+    runStats.crates = 150;
+    runStats.time = 141;
+    brassEarned = 6;
+    savedByMoss = true;
+    score = 1131;
     updateScoreUI();
     // blocks tumbling off the rolled island
     const debris = new THREE.Group();
@@ -449,9 +485,7 @@ if (shotParam) {
     camera.lookAt(0, 6, 0);
     vignette.style.opacity = '0.85';
     gameState = STATE.GAMEOVER;
-    const st = document.getElementById('capsize-stats');
-    if (st) st.innerHTML = `Score: ${Math.floor(score)}<br/>Time: 47s<br/>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}&deg;`;
-    capsizePanel.style.display = 'flex';
+    showCapsizePanel(47);
   }
   if (shotParam === '4') {
     hideHud();
@@ -475,13 +509,22 @@ let shakeAmount = 0;
 function winGame() {
   const timeBonus = Math.max(100, 2000 - Math.floor(lastElapsed * 5));
   score += timeBonus;
+  runStats.time += timeBonus;
   showPopup('+' + timeBonus);
   if (score > best) { best = Math.floor(score); localStorage.setItem('keel_best', String(best)); }
   tutorialStep = 4;
   gameState = STATE.WIN;
   audio.chime();
-  screens.show(`<h1>SPIRE LIT</h1><p>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}°<br/>Time: ${Math.floor(lastElapsed)}s<br/>Score: ${Math.floor(score)}<br/>Best: ${best}</p><p>Press R to restart.</p>`);
+  screens.show(`<h1>SPIRE LIT</h1><p class="end-line">Max height ${maxH} · Max tilt ${maxTilt.toFixed(1)}° · ${Math.floor(lastElapsed)}s</p>${breakdownHTML()}<p>Press R to restart.</p>`);
   updateScoreUI();
+}
+
+function showCapsizePanel(seconds) {
+  const stats = document.getElementById('capsize-stats');
+  if (stats) {
+    stats.innerHTML = `<div class="end-line">Max height ${maxH} · Max tilt ${maxTilt.toFixed(1)}° · ${seconds}s</div>${breakdownHTML()}`;
+  }
+  capsizePanel.style.display = 'flex';
 }
 
 function restart() {
@@ -665,6 +708,17 @@ function loop(now) {
       shakeAmount = 1.4;
       audio.roar();
       vignette.style.opacity = '0.85';
+      const timeBonus = Math.floor(lastElapsed) * 3;
+      score += timeBonus;
+      runStats.time += timeBonus;
+      updateScoreUI();
+    }
+
+    // a red keel that comes back down while float-moss is aboard counts as saved
+    if (tiltDeg >= 25) inRedTilt = true;
+    else if (inRedTilt && tiltDeg < 12) {
+      if (floatMossCount() > 0) savedByMoss = true;
+      inRedTilt = false;
     }
 
     // red vignette once the keel is past the yellow zone
@@ -681,9 +735,15 @@ function loop(now) {
       const h = maxHeight();
       if (h > maxH) maxH = h;
       const above = Math.max(0, h - initialHeight);
-      let add = above * 5;
-      if (tiltDeg < 10 && h > initialHeight) add += 10;
-      if (add > 0) { score += add; showPopup('+' + add); }
+      const heightAdd = above * 5;
+      const balanceAdd = (tiltDeg < 10 && h > initialHeight) ? 10 : 0;
+      const add = heightAdd + balanceAdd;
+      if (add > 0) {
+        score += add;
+        runStats.height += heightAdd;
+        runStats.balance += balanceAdd;
+        showPopup('+' + add);
+      }
       updateScoreUI();
     }
 
@@ -707,9 +767,7 @@ function loop(now) {
       shakeAmount = Math.max(shakeAmount, 0.9);
       if (capsizeTimer >= 2.0) {
         gameState = STATE.GAMEOVER;
-        const stats = document.getElementById('capsize-stats');
-        if (stats) stats.innerHTML = `Score: ${Math.floor(score)}<br/>Time: ${Math.floor(capsizeStart)}s<br/>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}&deg;`;
-        capsizePanel.style.display = 'flex';
+        showCapsizePanel(Math.floor(capsizeStart));
       }
     }
     if (shotParam === '1') {
