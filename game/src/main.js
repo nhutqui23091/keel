@@ -83,14 +83,19 @@ function updateTutorial() {
   tutorialEl.textContent = tutorialHints[tutorialStep];
 }
 
-const scoreEl = document.createElement('div');
-scoreEl.style.cssText = 'position:fixed;top:12px;right:12px;color:#fff;font:18px/1.2 monospace;text-shadow:0 1px 2px #000;background:rgba(0,0,0,0.35);padding:6px 10px;border-radius:6px;z-index:6;min-width:120px;text-align:right;';
-document.body.appendChild(scoreEl);
-const bestEl = document.createElement('div');
-bestEl.style.cssText = 'position:fixed;top:46px;right:12px;color:#ffd27f;font:12px monospace;text-shadow:0 1px 2px #000;z-index:6;';
-document.body.appendChild(bestEl);
-
 const banner = document.createElement('div');
+
+// in-game hint bar (first 60s)
+const hintBar = document.createElement('div');
+hintBar.style.cssText = 'position:fixed;bottom:22px;left:50%;transform:translateX(-50%);max-width:92vw;background:rgba(8,16,28,0.78);border:2px solid rgba(255,255,255,0.55);border-radius:14px;padding:14px 24px;color:#fff;font:800 22px/1.2 sans-serif;text-shadow:0 2px 4px #000;text-align:center;z-index:6;pointer-events:none;display:none;';
+hintBar.textContent = 'Every block weighs on the creature. Tilt past 35° and you capsize.';
+document.body.appendChild(hintBar);
+
+// capsize overlay: lightly dimmed, no blur
+const capsizePanel = document.createElement('div');
+capsizePanel.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,0.38);z-index:11;pointer-events:none;text-align:center;';
+capsizePanel.innerHTML = '<div style="font:900 104px/1 sans-serif;color:#ff3b3b;text-shadow:0 4px 14px #000;">CAPSIZED</div><div id="capsize-stats" style="font:700 30px/1.4 monospace;color:#fff;text-shadow:0 2px 4px #000;margin-top:18px;"></div><div style="font:800 22px/1 sans-serif;color:#ffd27f;margin-top:20px;">Press R to restart.</div>';
+document.body.appendChild(capsizePanel);
 banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);color:#fff;font:34px/1.2 sans-serif;text-shadow:0 2px 6px #000;z-index:8;pointer-events:none;display:none;text-align:center;';
 document.body.appendChild(banner);
 
@@ -211,8 +216,10 @@ let tutorialStep = 0;
 const tutorialHints = ['Hint: hold LMB to mine a block', 'Hint: RMB to place a block', 'Hint: watch the keel gauge', 'Hint: reach the golden beam'];
 
 function updateScoreUI() {
-  scoreEl.textContent = `Score: ${Math.floor(score)}`;
-  bestEl.textContent = `Best: ${best}`;
+  const sv = document.getElementById('hud-score-val');
+  if (sv) sv.textContent = Math.floor(score);
+  const bv = document.getElementById('hud-score-best');
+  if (bv) bv.textContent = 'BEST ' + best;
 }
 updateScoreUI();
 
@@ -256,13 +263,19 @@ if (shotParam) {
     for (let y = gh; y <= gh + 12; y++) {
       world.blocks.set(`0,${y},0`, (y === gh + 12) ? BLOCK.LANTERN : BLOCK.STONE);
     }
+    // half-built leaning tower near the beam
+    for (let y = gh; y <= gh + 5; y++) world.blocks.set(`2,${y},0`, BLOCK.STONE);
+    for (let y = gh; y <= gh + 3; y++) world.blocks.set(`3,${y},0`, BLOCK.BRASS);
+    world.blocks.set(`2,${gh + 6},0`, BLOCK.LANTERN);
     mesher.buildAll();
-    forceTilt(15);
+    forceTilt(18);
+    world.rev = (world.rev || 0) + 1;
   }
   if (shotParam === '1') {
     screens.hide();
-    camera.position.set(52, 30, 26);
-    camera.lookAt(-2, 6, 0);
+    window.__shotMine = true;
+    camera.position.set(34, -1, 20);
+    camera.lookAt(0, 4, 0);
     gameState = STATE.PLAYING;
     player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
   }
@@ -282,8 +295,18 @@ if (shotParam) {
     maxH = 23;
     score = 40;
     updateScoreUI();
+    // tumble a few top blocks for the mid-roll look
+    const gh = (world.heights && world.heights.get('0,0')) || 8;
+    for (let i = 0; i < 6; i++) {
+      const x = (i % 3) - 1, z = Math.floor(i / 3) - 1;
+      world.blocks.delete(`${x * 4},${gh + 2 + (i % 2)},${z * 4}`);
+    }
+    mesher.buildAll();
+    world.rev = (world.rev || 0) + 1;
     gameState = STATE.GAMEOVER;
-    screens.show(`<h1>CAPSIZED</h1><p>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}°<br/>Time: 0s<br/>Score: ${Math.floor(score)}<br/>Best: ${best}</p><p>Press R to restart.</p>`);
+    const st = document.getElementById('capsize-stats');
+    if (st) st.innerHTML = `Score: ${Math.floor(score)}<br/>Time: 0s`;
+    capsizePanel.style.display = 'flex';
   }
   if (shotParam === '4') {
     gameState = STATE.TITLE;
@@ -291,6 +314,8 @@ if (shotParam) {
 }
 
 let last = performance.now();
+let capsizeStart = 0;
+let capsizeTimer = 0;
 let t = 0;
 let frame = 0;
 let shedTimer = 0;
@@ -311,6 +336,7 @@ function winGame() {
 }
 
 function restart() {
+  capsizePanel.style.display = 'none';
   location.href = location.pathname + '?seed=' + Math.floor(Math.random() * 1e9);
 }
 
@@ -463,12 +489,14 @@ function loop(now) {
       camera.rotation.z = 0;
     }
 
-    if (checkCapsize(tiltDeg, dt)) {
-      gameState = STATE.GAMEOVER;
-      screens.show(`<h1>CAPSIZED</h1><p>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}°<br/>Time: ${Math.floor(lastElapsed)}s<br/>Score: ${Math.floor(score)}<br/>Best: ${best}</p><p>Press R to restart.</p>`);
+    if (gameState === STATE.PLAYING && checkCapsize(tiltDeg, dt)) {
+      gameState = 'capsizing';
+      capsizeStart = lastElapsed;
+      capsizeTimer = 0;
+      shakeAmount = 1.4;
     }
 
-    hud.update({ tiltDeg, dives: td.dives, seaLevel: td.seaLevel, height: maxHeight(), targetHeight: td.seaLevel + 24, diveCountdown: td.nextDiveTime - td.elapsed });
+    hud.update({ tiltDeg, dives: td.dives, seaLevel: td.seaLevel, height: maxHeight(), targetHeight: td.seaLevel + 24, diveCountdown: td.nextDiveTime - td.elapsed, nextDiveInterval: 120, score, best });
 
     scoreTimer += dt;
     if (scoreTimer >= 1) {
@@ -484,9 +512,27 @@ function loop(now) {
 
     player.update(dt);
     if (!shotParam) updateTutorial();
+
+    // hint bar: first 60s of a run
+    if (gameState === STATE.PLAYING && lastElapsed < 60) hintBar.style.display = 'block';
+    else hintBar.style.display = 'none';
+
+    // capsizing animation
+    if (gameState === 'capsizing') {
+      capsizeTimer += dt;
+      islandRoot.rotation.x += dt * 1.3;
+      if (Math.random() < 0.35) shedLooseBlock(world, mesher, audio);
+      shakeAmount = Math.max(shakeAmount, 0.9);
+      if (capsizeTimer >= 2.0) {
+        gameState = STATE.GAMEOVER;
+        const stats = document.getElementById('capsize-stats');
+        if (stats) stats.innerHTML = `Score: ${Math.floor(score)}<br/>Time: ${Math.floor(capsizeStart)}s`;
+        capsizePanel.style.display = 'flex';
+      }
+    }
     if (shotParam === '1') {
-      camera.position.set(52, 30, 26);
-      camera.lookAt(-2, 6, 0);
+      camera.position.set(34, -1, 20);
+      camera.lookAt(0, 4, 0);
     } else if (shotParam === '2') {
       camera.position.set(52, 34, 26);
       camera.lookAt(-2, 4, 0);

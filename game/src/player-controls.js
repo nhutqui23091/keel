@@ -441,6 +441,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   let accumulator = 0;
 
   function step(dt) {
+    if (typeof window !== 'undefined' && window.__shotMine) mining = true;
     const seaLevel = getSeaLevel();
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));

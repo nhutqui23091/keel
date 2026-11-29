@@ -119,7 +119,7 @@ export function updateTilt(world, islandGroup, dt, opts) {
 
 export function checkCapsize(tiltDeg, dt) {
   dt = dt || 0;
-  if (tiltDeg > 25) {
+  if (tiltDeg > 35) {
     capsizeTimer += dt;
     if (capsizeTimer >= 1.5) return true;
   } else {
