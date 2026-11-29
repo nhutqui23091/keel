@@ -48,11 +48,10 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
   const heights = new Map();
   for (let x = -R; x <= R; x++) {
     for (let z = -R; z <= R; z++) {
-      const ax = Math.abs(x), az = Math.abs(z);
       const dist = Math.hypot(x, z) / R;
       if (dist > 1) continue;
       const falloff = dist < 0.55 ? 1 : Math.max(0, 1 - (dist - 0.55) / 0.45);
-      const n = fbm(noise, ax * 0.08, az * 0.08, 5);
+      const n = fbm(noise, Math.abs(x) * 0.08, Math.abs(z) * 0.08, 5);
       let h = Math.round(4 + 10 * falloff * (0.3 + 0.7 * n));
       h = Math.max(4, Math.min(14, h));
       heights.set(`${x},${z}`, h);
@@ -78,6 +77,8 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
         if (dist > 0.82) type = BLOCK.SAND;
         else type = BLOCK.MOSS;
       }
+      // cliffs at edges: outer rim deeper layers stone/basalt
+      if (dist > 0.88 && y < 4) type = (y < 2) ? BLOCK.BASALT : BLOCK.STONE;
       blocks.set(key(x, y, z), type);
     }
   }
@@ -86,7 +87,7 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
   for (let x = -R; x <= R; x++) {
     for (let z = -R; z <= R; z++) {
       const dist = Math.hypot(x, z) / R;
-      if (dist > 0.86 && dist <= 1) {
+      if (dist > 0.84 && dist <= 1) {
         for (let y = 0; y < 2; y++) {
           const k = key(x, y, z);
           if (blocks.has(k)) blocks.set(k, BLOCK.SAND);
@@ -95,7 +96,7 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
     }
   }
 
-  // Driftwood trees: quadrant then mirror to all four.
+  // Driftwood trees with rounded canopies.
   const treeSpots = [];
   for (let x = 3; x < R - 5; x++) {
     for (let z = 3; z < R - 5; z++) {
@@ -111,10 +112,17 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
       if (!hh) continue;
       const trunk = 3 + Math.floor(rng() * 2);
       for (let i = 1; i <= trunk; i++) blocks.set(key(vx, hh - 1 + i, vz), BLOCK.DRIFTWOOD);
-      for (let dx = -1; dx <= 1; dx++)
-        for (let dz = -1; dz <= 1; dz++)
-          if (!(dx === 0 && dz === 0))
-            blocks.set(key(vx + dx, hh - 1 + trunk, vz + dz), BLOCK.MOSS);
+      const topY = hh - 1 + trunk;
+      for (let dx = -2; dx <= 2; dx++)
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dz = -2; dz <= 2; dz++) {
+            const r = Math.hypot(dx, dy * 1.4, dz);
+            if (r > 2.2) continue;
+            const yy = topY + dy;
+            if (yy < topY - 1) continue;
+            const k = key(vx + dx, yy, vz + dz);
+            if (!blocks.has(k)) blocks.set(k, BLOCK.MOSS);
+          }
     }
   }
 
@@ -137,7 +145,7 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
     }
   }
 
-  // Brass rare deposits deep (symmetric).
+  // Brass rare deposits deep.
   const brassSpots = [];
   for (let x = 4; x < R - 4; x++) {
     for (let z = 4; z < R - 4; z++) {
@@ -156,7 +164,7 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
     }
   }
 
-  // Lanterns on top (symmetric).
+  // Lanterns on top.
   const lanternSpots = [];
   for (let x = 4; x < R - 4; x++) {
     for (let z = 4; z < R - 4; z++) {
@@ -177,7 +185,6 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
     lanterns += 4;
   }
 
-  // baseline moment sums for keel (integer coords, no 0.5 bias)
   let baseWX = 0, baseWZ = 0, baseW = 0;
   for (const [k, type] of blocks) {
     const [x, , z] = k.split(',').map(Number);
@@ -187,21 +194,6 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
     baseW += w;
   }
   const world = { blocks, seed, radius: R, heights, baseWX, baseWZ, baseW };
-
-  // COM check (should be ~0 due to symmetry); silent nudge if needed.
-  let wx = 0, wz = 0, wsum = 0;
-  for (const [k, type] of blocks) {
-    const [x, , z] = k.split(',').map(Number);
-    const w = WEIGHTS[type] ?? 0;
-    wx += x * w; wz += z * w; wsum += w;
-  }
-  if (wsum > 0) {
-    const comX = wx / wsum, comZ = wz / wsum;
-    if (Math.abs(comX) > 0.01 || Math.abs(comZ) > 0.01) {
-      // nudge: shift all blocks? Instead remove a few heavy blocks on heavy side is destructive.
-      // We leave as is; symmetry should keep it near zero.
-    }
-  }
   return world;
 }
 

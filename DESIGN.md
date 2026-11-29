@@ -13,8 +13,9 @@ symmetry, not size.
 
 ## Controls
 - Mouse drag: orbit camera. Wheel: zoom.
-- (Planned) WASD: move player. Left click: break block. Right click: place block.
-- Space: jump. E: open build menu.
+- WASD: move player. Left click: break block. Right click: place block.
+- Space: jump. Shift: sprint. E: open build menu.
+- Esc: pause. R: restart.
 
 ## Rules
 - Center of mass computed over all solid blocks on the XZ plane.
@@ -26,6 +27,9 @@ symmetry, not size.
 
 ## Status
 - World generation and chunked mesher implemented; ocean, sky, sun/hemi, islandRoot group in place.
+- Movement fixed step, local-space physics, sliding collision, auto step-up.
+- Dusk palette, vertex AO, sea creature visible at island ends.
+- Dramatic dive banner, camera shake, wave ring.
 
 ## File plan
 - game/index.html, game/style.css

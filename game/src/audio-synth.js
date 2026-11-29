@@ -15,5 +15,6 @@ export function createAudio() {
     creak() { beep(120, 0.3, 'sawtooth', 0.04); },
     splash() { beep(220, 0.15, 'triangle', 0.06); },
     dive() { beep(80, 0.6, 'square', 0.05); },
+    click() { beep(660, 0.05, 'square', 0.03); },
   };
 }

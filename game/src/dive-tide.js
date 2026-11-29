@@ -17,7 +17,6 @@ export function createDiveTide() {
   let hornJustFired = false;
   let warning = false;
 
-  // drift
   let driftX = 0, driftZ = 0;
   let driftTargetX = 0, driftTargetZ = 0;
   let driftTimer = 2;
@@ -27,7 +26,6 @@ export function createDiveTide() {
       elapsed += dt;
       hornJustFired = false;
 
-      // warning window: 10s before dive
       if (!diving && elapsed >= nextDiveTime - 10) {
         warning = true;
         if (!hornPlayed) {
@@ -38,7 +36,6 @@ export function createDiveTide() {
         warning = false;
       }
 
-      // trigger dive
       if (!diving && elapsed >= nextDiveTime) {
         diving = true;
         diveTimer = 0;
@@ -60,7 +57,6 @@ export function createDiveTide() {
         }
       }
 
-      // drift between dives
       if (!diving) {
         driftTimer -= dt;
         if (driftTimer <= 0) {
