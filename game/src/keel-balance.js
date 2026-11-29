@@ -2,11 +2,15 @@
 import { weightOf, isSolid } from './block-types.js';
 
 const SMOOTH = 0.08;
-const SPRING = 4.0;
-const DAMP = 0.85;
+const SPRING = 6.0;
+const DAMP = 0.9;
+const K = 9000; // moment sensitivity: ~20 heavy blocks near edge -> ~15 deg
 let tiltX = 0, tiltZ = 0;
 let velX = 0, velZ = 0;
 let capsizeTimer = 0;
+
+// debug tilt offset
+let debugTiltX = 0, debugTiltZ = 0;
 
 // cached COM (recomputed only when world is dirty)
 let cachedWorld = null;
@@ -39,46 +43,57 @@ export function computeCenterOfMass(world) {
 
 export function resetKeel() {
   tiltX = 0; tiltZ = 0; velX = 0; velZ = 0; capsizeTimer = 0;
+  debugTiltX = 0; debugTiltZ = 0;
   cachedWorld = null; cachedCOM = { x: 0, z: 0, weight: 0 }; dirty = true;
 }
 
-// Combined COM including player (weight 2) and optional extras.
-function combinedCOM(world, opts, extras) {
-  const com = computeCenterOfMass(world);
-  let wx = com.x * com.weight;
-  let wz = com.z * com.weight;
-  let wsum = com.weight;
+function worldMoment(world) {
+  let wx = 0, wz = 0;
+  for (const [k, type] of world.blocks) {
+    if (!isSolid(type)) continue;
+    const [x, , z] = k.split(',').map(Number);
+    const w = weightOf(type);
+    wx += x * w;
+    wz += z * w;
+  }
+  return { x: wx, z: wz };
+}
+
+// Combined delta moment including player (weight 2) and optional extras.
+function deltaMoment(world, opts, extras) {
+  const m = worldMoment(world);
+  const baseWX = (world && world.baseWX) || 0;
+  const baseWZ = (world && world.baseWZ) || 0;
+  let dx = m.x - baseWX;
+  let dz = m.z - baseWZ;
+  if (opts && opts.playerLocal) {
+    dx += opts.playerLocal.x * 2;
+    dz += opts.playerLocal.z * 2;
+  }
   for (const e of (extras || [])) {
     const w = weightOf(e.type);
-    wx += e.x * w; wz += e.z * w; wsum += w;
+    dx += e.x * w;
+    dz += e.z * w;
   }
-  if (opts && opts.playerLocal) {
-    wx += opts.playerLocal.x * 2;
-    wz += opts.playerLocal.z * 2;
-    wsum += 2;
-  }
-  if (wsum === 0) return { x: 0, z: 0, weight: 0 };
-  return { x: wx / wsum, z: wz / wsum, weight: wsum };
+  return { x: dx, z: dz };
 }
 
 export function steadyTiltDeg(world, opts, extras) {
-  const com = combinedCOM(world, opts || {}, extras || []);
-  const kx = 0, kz = 0;
+  const dm = deltaMoment(world, opts || {}, extras || []);
   const driftX = (opts && opts.driftX) || 0;
   const driftZ = (opts && opts.driftZ) || 0;
-  const targetX = Math.atan2(com.z - kz, 6) * 0.7 + driftX;
-  const targetZ = -Math.atan2(com.x - kx, 6) * 0.7 + driftZ;
+  const targetX = Math.atan2(dm.z, K) + driftX + debugTiltX;
+  const targetZ = -Math.atan2(dm.x, K) + driftZ + debugTiltZ;
   return Math.max(Math.abs(targetX), Math.abs(targetZ)) * 180 / Math.PI;
 }
 
 export function applyKeelTilt(world, islandGroup, dt, opts) {
   opts = opts || {};
-  const com = combinedCOM(world, opts);
-  const kx = 0, kz = 0;
+  const dm = deltaMoment(world, opts);
   const driftX = opts.driftX || 0;
   const driftZ = opts.driftZ || 0;
-  const targetX = Math.atan2(com.z - kz, 6) * 0.7 + driftX;
-  const targetZ = -Math.atan2(com.x - kx, 6) * 0.7 + driftZ;
+  const targetX = Math.atan2(dm.z, K) + driftX + debugTiltX;
+  const targetZ = -Math.atan2(dm.x, K) + driftZ + debugTiltZ;
   const ax = (targetX - tiltX) * SPRING;
   const az = (targetZ - tiltZ) * SPRING;
   velX += ax * dt;
@@ -90,7 +105,7 @@ export function applyKeelTilt(world, islandGroup, dt, opts) {
   islandGroup.rotation.x = tiltX;
   islandGroup.rotation.z = tiltZ;
   const tiltDeg = Math.max(Math.abs(tiltX), Math.abs(tiltZ)) * 180 / Math.PI;
-  return { tiltDeg, tiltX, tiltZ, com };
+  return { tiltDeg, tiltX, tiltZ, com: { x: dm.x, z: dm.z } };
 }
 
 export function updateTilt(world, islandGroup, dt, opts) {
@@ -110,15 +125,23 @@ export function checkCapsize(tiltDeg, dt) {
 
 export function getTilt() { return { tiltX, tiltZ }; }
 
+export function forceTilt(deg) {
+  debugTiltX = (deg || 20) * Math.PI / 180;
+  debugTiltZ = 0;
+}
+
+export function clearDebugTilt() {
+  debugTiltX = 0; debugTiltZ = 0;
+}
+
 export function shedLooseBlock(world, mesher, audio) {
   const { tiltX: tx, tiltZ: tz } = getTilt();
-  // drop value: higher = lower side
   let maxDrop = -Infinity;
   const cands = [];
   for (const [k, type] of world.blocks) {
     if (!isSolid(type)) continue;
     const [x, y, z] = k.split(',').map(Number);
-    if (isSolid(world.blocks.get(`${x},${y + 1},${z}`))) continue; // only loose (top) blocks
+    if (isSolid(world.blocks.get(`${x},${y + 1},${z}`))) continue;
     const drop = -tx * z + tz * x;
     if (drop > maxDrop) maxDrop = drop;
     cands.push({ x, y, z, type, drop });
@@ -127,7 +150,6 @@ export function shedLooseBlock(world, mesher, audio) {
   const threshold = maxDrop * 0.6;
   const low = cands.filter(c => c.drop >= threshold);
   if (low.length === 0) return false;
-  // highest loose block on lowest edge
   let best = low[0];
   for (const c of low) {
     if (c.y > best.y || (c.y === best.y && c.drop > best.drop)) best = c;

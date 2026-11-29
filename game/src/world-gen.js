@@ -177,14 +177,23 @@ export function generateIsland({ seed = Math.floor(Math.random() * 1e9), radius 
     lanterns += 4;
   }
 
-  const world = { blocks, seed, radius: R, heights };
+  // baseline moment sums for keel (integer coords, no 0.5 bias)
+  let baseWX = 0, baseWZ = 0, baseW = 0;
+  for (const [k, type] of blocks) {
+    const [x, , z] = k.split(',').map(Number);
+    const w = WEIGHTS[type] ?? 0;
+    baseWX += x * w;
+    baseWZ += z * w;
+    baseW += w;
+  }
+  const world = { blocks, seed, radius: R, heights, baseWX, baseWZ, baseW };
 
   // COM check (should be ~0 due to symmetry); silent nudge if needed.
   let wx = 0, wz = 0, wsum = 0;
   for (const [k, type] of blocks) {
     const [x, , z] = k.split(',').map(Number);
     const w = WEIGHTS[type] ?? 0;
-    wx += (x + 0.5) * w; wz += (z + 0.5) * w; wsum += w;
+    wx += x * w; wz += z * w; wsum += w;
   }
   if (wsum > 0) {
     const comX = wx / wsum, comZ = wz / wsum;

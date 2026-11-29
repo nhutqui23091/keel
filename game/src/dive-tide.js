@@ -85,6 +85,11 @@ export function createDiveTide() {
         nextDiveTime,
       };
     },
+    forceDive() {
+      if (!diving) {
+        elapsed = nextDiveTime;
+      }
+    },
     reset() {
       elapsed = 0; dives = 0; seaLevel = -2; seaStart = -2; seaEnd = -2;
       diving = false; diveTimer = 0; nextDiveTime = intervalFor(1);
