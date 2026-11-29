@@ -11,6 +11,8 @@ export const BLOCK = {
   LANTERN: 7,
   CORAL: 8,
   LEAVES: 9,
+  FLOAT_MOSS: 10,
+  CRATE: 11,
 };
 
 // BLOCKS table: id, name, weight, hardness, colors (palette for the atlas), emissive.
@@ -25,6 +27,10 @@ export const BLOCKS = {
   [BLOCK.LANTERN]: { id: 7, name: 'lantern', weight: 0, hardness: 2, colors: [0xffd27f, 0xffaa33, 0xffe0a0], emissive: 0xffaa33 },
   [BLOCK.CORAL]: { id: 8, name: 'coral', weight: 1, hardness: 1, colors: [0xff6b6b, 0xff8a8a, 0xe05555], emissive: 0 },
   [BLOCK.LEAVES]: { id: 9, name: 'leaves', weight: 1, hardness: 1, colors: [0x2f8f6f, 0x3fa07f, 0x247055], emissive: 0 },
+  // negative weight: lifts the side it is placed on
+  [BLOCK.FLOAT_MOSS]: { id: 10, name: 'float-moss', weight: -1, hardness: 1, colors: [0x9ffee0, 0x6fe8c0, 0xc8fff0], emissive: 0x66ffd0 },
+  // salvage crate: washing up on the rim, cracked open for rare blocks
+  [BLOCK.CRATE]: { id: 11, name: 'crate', weight: 0, hardness: 2, colors: [0xd9a441, 0xb8862b, 0xf0c96a], emissive: 0xffaa33 },
 };
 
 export function isSolid(type) { return type !== BLOCK.AIR && !!BLOCKS[type]; }

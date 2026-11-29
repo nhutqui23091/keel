@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.module.min.js';
 import { BLOCK, BLOCKS, isSolid, hardnessOf, colorsOf } from './block-types.js';
 import { markDirty, steadyTiltDeg } from './keel-balance.js';
 
-const HOTBAR_BLOCKS = [BLOCK.BASALT, BLOCK.STONE, BLOCK.DRIFTWOOD, BLOCK.MOSS, BLOCK.SAND, BLOCK.BRASS, BLOCK.LANTERN, BLOCK.CORAL];
+const HOTBAR_BLOCKS = [BLOCK.BASALT, BLOCK.STONE, BLOCK.DRIFTWOOD, BLOCK.MOSS, BLOCK.SAND, BLOCK.BRASS, BLOCK.LANTERN, BLOCK.CORAL, BLOCK.FLOAT_MOSS];
 
 const FIXED_DT = 1 / 120;
 const PLAYER_W = 0.6;
@@ -33,7 +33,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   let onGround = true;
   let inWater = false;
 
-  const inventory = new Array(8).fill(0);
+  const inventory = new Array(HOTBAR_BLOCKS.length).fill(0);
   inventory[0] = 12; inventory[1] = 12; inventory[2] = 12; inventory[3] = 12; inventory[6] = 3;
   let selectedSlot = 0;
   let mining = false;
@@ -189,7 +189,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   hotbar.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:8px;background:rgba(0,0,0,0.45);border-radius:8px;z-index:6;pointer-events:none;';
   document.body.appendChild(hotbar);
   const slotEls = [];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < HOTBAR_BLOCKS.length; i++) {
     const slot = document.createElement('div');
     slot.style.cssText = 'width:68px;height:64px;border:2px solid #888;border-radius:6px;position:relative;background:rgba(255,255,255,0.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:10px monospace;color:#fff;';
     const icon = document.createElement('div');
@@ -210,7 +210,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     return info && info.colors && info.colors[0] ? '#' + info.colors[0].toString(16).padStart(6, '0') : '#888';
   }
   function updateHotbar() {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < HOTBAR_BLOCKS.length; i++) {
       const id = HOTBAR_BLOCKS[i];
       const info = BLOCKS[id];
       const el = slotEls[i];
@@ -261,7 +261,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     keys.add(e.code);
     if (e.code.startsWith('Digit')) {
       const i = +e.code.slice(5) - 1;
-      if (i >= 0 && i < 8) { selectedSlot = i; updateHotbar(); }
+      if (i >= 0 && i < HOTBAR_BLOCKS.length) { selectedSlot = i; updateHotbar(); }
     }
   });
   window.addEventListener('keyup', e => keys.delete(e.code));
@@ -402,7 +402,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     markDirty(world, `${x},${y},${z}`, 0, __t2);
     const slot = HOTBAR_BLOCKS.indexOf(t);
     if (slot >= 0) { inventory[slot]++; updateHotbar(); }
-    if (onMine) onMine(t);
+    if (onMine) onMine(t, x, y, z);
     return true;
   }
 
@@ -436,7 +436,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     yaw = Math.PI / 2;
     velocity.set(0, 0, 0);
     onGround = true;
-    for (let i = 0; i < 8; i++) inventory[i] = Math.floor(inventory[i] * 0.8);
+    for (let i = 0; i < HOTBAR_BLOCKS.length; i++) inventory[i] = Math.floor(inventory[i] * 0.8);
     updateHotbar();
   }
 
@@ -614,7 +614,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
 
   function spawn(x, y, z, yawVal) { spawnAt(x, y, z, yawVal); }
   function addInventory(slot, count) {
-    if (slot < 0 || slot >= 8) return;
+    if (slot < 0 || slot >= HOTBAR_BLOCKS.length) return;
     inventory[slot] += count;
     updateHotbar();
   }

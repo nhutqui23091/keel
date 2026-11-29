@@ -1,6 +1,6 @@
 // KEEL entry point: lit 3D scene, generated island (chunked), ocean, sky, controls, loop.
 import * as THREE from '../vendor/three.module.min.js';
-import { BLOCK, colorsOf } from './block-types.js';
+import { BLOCK, colorsOf, isSolid } from './block-types.js';
 import { generateIsland } from './world-gen.js';
 import { createChunkMesher } from './chunk-mesher.js';
 import { createPlayerControls } from './player-controls.js';
@@ -238,13 +238,78 @@ function showPopup(text) {
   }, 16);
 }
 
+// salvage crates: 3-5 wash up on the rim after every dive, glowing and bobbing
+const crateGlows = [];
+let cratesOpened = 0;
+let brassEarned = 0;
+
+function placeCrateAt(x, z) {
+  let y = 0;
+  for (let yy = 30; yy >= 0; yy--) {
+    if (isSolid(world.blocks.get(`${x},${yy},${z}`))) { y = yy + 1; break; }
+  }
+  if (isSolid(world.blocks.get(`${x},${y},${z}`))) return false;
+  world.blocks.set(`${x},${y},${z}`, BLOCK.CRATE);
+  world.rev = (world.rev || 0) + 1;
+  if (mesher && mesher.rebuildAt) mesher.rebuildAt(x, y, z);
+  const glow = new THREE.Mesh(
+    new THREE.BoxGeometry(0.34, 0.34, 0.34),
+    new THREE.MeshBasicMaterial({ color: 0xffd27f, transparent: true, opacity: 0.9 }),
+  );
+  glow.position.set(x + 0.5, y + 1.45, z + 0.5);
+  glow.userData.baseY = y + 1.45;
+  glow.userData.ph = Math.random() * 6.28;
+  islandRoot.add(glow);
+  crateGlows.push({ mesh: glow, key: `${x},${y},${z}` });
+  return true;
+}
+
+function spawnSalvageCrates(count) {
+  let placed = 0;
+  for (let i = 0; i < count * 2 && placed < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const r = world.radius - 2 - Math.random() * 5;
+    if (placeCrateAt(Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r))) placed++;
+  }
+}
+
+function removeCrateGlow(x, y, z) {
+  const key = `${x},${y},${z}`;
+  for (let i = crateGlows.length - 1; i >= 0; i--) {
+    if (crateGlows[i].key === key) {
+      islandRoot.remove(crateGlows[i].mesh);
+      crateGlows.splice(i, 1);
+    }
+  }
+}
+
+function openCrate(x, y, z) {
+  score += 75;
+  cratesOpened++;
+  brassEarned += 2;
+  player.addInventory(5, 2);
+  player.addInventory(6, 1);
+  player.addInventory(8, 2);
+  audio.crate();
+  showPopup('+CRATE 75');
+  updateScoreUI();
+  removeCrateGlow(x, y, z);
+}
+
 const player = createPlayerControls({
   camera, canvas, world, islandRoot, mesher,
   getSeaLevel: () => tide.seaLevel,
   getTargetHeight: () => tide.seaLevel + 24,
   onWin: () => { if (gameState === STATE.PLAYING) winGame(); },
   showClickHint: !shotParam,
-  onMine: (type) => { audio.tock(); score += 2; showPopup('+2'); updateScoreUI(); if (tutorialStep === 0) tutorialStep = 1; },
+  onMine: (type, mx, my, mz) => {
+    audio.tock();
+    score += 2;
+    showPopup('+2');
+    updateScoreUI();
+    if (type === BLOCK.CRATE) openCrate(mx, my, mz);
+    if (tutorialStep === 0) tutorialStep = 1;
+  },
   onPlace: (type) => { audio.thunk(); score += 1; showPopup('+1'); updateScoreUI(); if (tutorialStep === 1) tutorialStep = 2; },
 });
 
@@ -283,7 +348,7 @@ if (shotParam) {
     screens.hide();
     // foreground sea rock, kept out of the tilted island group so it stays level for the mined-block beat
     const prop = new THREE.Group();
-    const TILES = 20;
+    const TILES = 24;
     const shotCube = (type, x, y, z) => {
       const geo = new THREE.BoxGeometry(1, 1, 1);
       const uv = geo.attributes.uv;
@@ -331,6 +396,8 @@ if (shotParam) {
       prop.add(chip);
     }
     scene.add(prop);
+    placeCrateAt(16, 10);
+    placeCrateAt(10, 15);
     player.showGhost('-1.2\u00b0', '#2ecc71');
     camera.position.set(48, 4, 32);
     camera.lookAt(8, 8, 0);
@@ -518,7 +585,8 @@ function loop(now) {
     lastElapsed = td.elapsed;
     if (td.horn) audio.dive();
     if (td.diving && !wasDiving) {
-      // dive start
+      // dive start: the wave washes salvage onto the rim
+      spawnSalvageCrates(3 + Math.floor(Math.random() * 3));
       banner.style.display = 'block';
       banner.textContent = 'THE KEEL DIVES';
       diveBannerTimer = 4;
@@ -586,6 +654,11 @@ function loop(now) {
 
     player.update(dt);
     player.setClickHintEnabled(gameState === STATE.PLAYING);
+    for (const g of crateGlows) {
+      g.mesh.position.y = g.mesh.userData.baseY + Math.sin(t * 2 + g.mesh.userData.ph) * 0.16;
+      g.mesh.rotation.y += dt * 1.5;
+      g.mesh.rotation.x += dt * 0.8;
+    }
 
     // hint bar: first 60s of a run
     if (gameState === STATE.PLAYING && lastElapsed < 60) hintBar.style.display = 'block';
@@ -669,6 +742,7 @@ if (__dbg || shotParam) {
   window.creature = creature;
 }
 if (__dbg) {
+  window.__spawnCrates = (n) => spawnSalvageCrates(n);
   window.breakBlockAt = (x, y, z) => player.breakBlockAt(x, y, z);
   window.placeBlockAt = (x, y, z, s) => player.placeBlockAt(x, y, z, s);
 }

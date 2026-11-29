@@ -62,6 +62,10 @@ export function createAudio() {
     splash() { beep(220, 0.15, 'triangle', 0.06); },
     dive() { beep(80, 0.6, 'square', 0.05); },
     click() { beep(660, 0.05, 'square', 0.03); },
+    crate() {
+      beep(520, 0.08, 'triangle', 0.05);
+      setTimeout(() => beep(780, 0.16, 'triangle', 0.05), 90);
+    },
     tock, thunk,
   };
 }
