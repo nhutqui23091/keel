@@ -202,6 +202,11 @@ fin.position.set(-44, 7, 0);
 creature.add(fin);
 scene.add(creature);
 
+// red tilt vignette, drawn above the canvas but below the HUD
+const vignette = document.createElement('div');
+vignette.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:radial-gradient(ellipse at center, rgba(160,0,0,0) 48%, rgba(190,20,20,0.85) 100%);';
+document.body.appendChild(vignette);
+
 const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', GAMEOVER: 'gameover', WIN: 'win' };
 let gameState = STATE.TITLE;
 
@@ -442,6 +447,7 @@ if (shotParam) {
     world.rev = (world.rev || 0) + 1;
     camera.position.set(46, 18, 34);
     camera.lookAt(0, 6, 0);
+    vignette.style.opacity = '0.85';
     gameState = STATE.GAMEOVER;
     const st = document.getElementById('capsize-stats');
     if (st) st.innerHTML = `Score: ${Math.floor(score)}<br/>Time: 47s<br/>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}&deg;`;
@@ -463,6 +469,7 @@ let shedTimer = 0;
 let lastElapsed = 0;
 let wasDiving = false;
 let diveBannerTimer = 0;
+let lastSong = 0;
 let shakeAmount = 0;
 
 function winGame() {
@@ -472,12 +479,14 @@ function winGame() {
   if (score > best) { best = Math.floor(score); localStorage.setItem('keel_best', String(best)); }
   tutorialStep = 4;
   gameState = STATE.WIN;
+  audio.chime();
   screens.show(`<h1>SPIRE LIT</h1><p>Max height: ${maxH}<br/>Max tilt: ${maxTilt.toFixed(1)}°<br/>Time: ${Math.floor(lastElapsed)}s<br/>Score: ${Math.floor(score)}<br/>Best: ${best}</p><p>Press R to restart.</p>`);
   updateScoreUI();
 }
 
 function restart() {
   capsizePanel.style.display = 'none';
+  vignette.style.opacity = '0';
   location.href = location.pathname + '?seed=' + Math.floor(Math.random() * 1e9);
 }
 
@@ -495,10 +504,27 @@ function showPause() {
   if (rs) rs.addEventListener('click', () => restart());
 }
 
+// unlock and start the ocean bed on the first gesture
+function unlockAudio() {
+  audio.resume();
+  audio.ambience();
+  window.removeEventListener('pointerdown', unlockAudio);
+  window.removeEventListener('keydown', unlockAudio);
+}
+window.addEventListener('pointerdown', unlockAudio);
+window.addEventListener('keydown', unlockAudio);
+
 window.addEventListener('keydown', e => {
+  if (e.code === 'KeyM') {
+    const m = audio.toggleMute();
+    banner.textContent = m ? 'MUTED' : 'SOUND ON';
+    banner.style.display = 'block';
+    diveBannerTimer = 1.2;
+  }
   if (gameState === STATE.TITLE && (e.code === 'Enter' || e.code === 'Space')) {
     gameState = STATE.PLAYING;
     audio.resume();
+    audio.ambience();
     screens.hide();
     return;
   }
@@ -583,10 +609,11 @@ function loop(now) {
   if (gameState === STATE.PLAYING) {
     const td = tide.update(dt);
     lastElapsed = td.elapsed;
-    if (td.horn) audio.dive();
+    if (td.horn) { audio.horn(); }
     if (td.diving && !wasDiving) {
       // dive start: the wave washes salvage onto the rim
       spawnSalvageCrates(3 + Math.floor(Math.random() * 3));
+      audio.horn();
       banner.style.display = 'block';
       banner.textContent = 'THE KEEL DIVES';
       diveBannerTimer = 4;
@@ -636,7 +663,15 @@ function loop(now) {
       capsizeStart = lastElapsed;
       capsizeTimer = 0;
       shakeAmount = 1.4;
+      audio.roar();
+      vignette.style.opacity = '0.85';
     }
+
+    // red vignette once the keel is past the yellow zone
+    vignette.style.opacity = String(Math.max(0, Math.min(0.9, (tiltDeg - 18) / 15)));
+
+    // the creature sings now and then
+    if (gameState === STATE.PLAYING && t - lastSong > 26) { lastSong = t; audio.song(); }
 
     hud.update({ tiltDeg, dives: td.dives, seaLevel: td.seaLevel, height: maxHeight(), targetHeight: td.seaLevel + 24, diveCountdown: td.nextDiveTime - td.elapsed, nextDiveInterval: 120, score, best });
 
