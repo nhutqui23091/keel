@@ -3,7 +3,7 @@
 // only for the camera and tilt. This keeps the rocking island from pushing the
 // player around.
 import * as THREE from '../vendor/three.module.min.js';
-import { BLOCK, BLOCKS, isSolid, hardnessOf } from './block-types.js';
+import { BLOCK, BLOCKS, isSolid, hardnessOf, colorsOf } from './block-types.js';
 import { markDirty, steadyTiltDeg } from './keel-balance.js';
 
 const HOTBAR_BLOCKS = [BLOCK.BASALT, BLOCK.STONE, BLOCK.DRIFTWOOD, BLOCK.MOSS, BLOCK.SAND, BLOCK.BRASS, BLOCK.LANTERN, BLOCK.CORAL];
@@ -16,7 +16,7 @@ const HZ = PLAYER_W / 2 - 0.001;
 const HY = PLAYER_H / 2 - 0.001;
 const EPS = 0.001;
 
-export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, getSeaLevel, getTargetHeight, onWin, onMine, onPlace }) {
+export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, getSeaLevel, getTargetHeight, onWin, onMine, onPlace, showClickHint = true }) {
   const keys = new Set();
   let locked = false;
   let yaw = 0, pitch = 0;
@@ -48,9 +48,140 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   outline.visible = false;
   islandRoot.add(outline);
 
+  // crack overlay: three progressive damage textures on a slightly oversized box around the mined block
+  function crackTexture(stage) {
+    const cv = document.createElement('canvas');
+    cv.width = 16; cv.height = 16;
+    const cx = cv.getContext('2d');
+    let s = 7331 + stage * 977;
+    const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+    cx.strokeStyle = 'rgba(0,0,0,0.9)';
+    cx.lineWidth = 1;
+    cx.beginPath();
+    const branches = 3 + stage * 4;
+    for (let b = 0; b < branches; b++) {
+      let px = Math.floor(rnd() * 16) + 0.5;
+      let py = Math.floor(rnd() * 16) + 0.5;
+      cx.moveTo(px, py);
+      const segs = 2 + stage * 2;
+      for (let i = 0; i < segs; i++) {
+        px += Math.floor(rnd() * 5) - 2;
+        py += Math.floor(rnd() * 5) - 2;
+        px = Math.max(0.5, Math.min(15.5, px));
+        py = Math.max(0.5, Math.min(15.5, py));
+        cx.lineTo(px, py);
+      }
+    }
+    cx.stroke();
+    const tex = new THREE.CanvasTexture(cv);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  const crackGeo = new THREE.BoxGeometry(1.008, 1.008, 1.008);
+  const crackMeshes = [0, 1, 2].map((stage) => {
+    const mat = new THREE.MeshBasicMaterial({
+      map: crackTexture(stage), transparent: true, opacity: 0.95, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const m = new THREE.Mesh(crackGeo, mat);
+    m.visible = false;
+    islandRoot.add(m);
+    return m;
+  });
+  let crackStage = -1;
+  let crackAt = '';
+  function showCrack(x, y, z, stage) {
+    const at = `${x},${y},${z}`;
+    if (at !== crackAt) {
+      crackAt = at;
+      for (const m of crackMeshes) m.position.set(x + 0.5, y + 0.5, z + 0.5);
+    }
+    if (stage !== crackStage) {
+      crackStage = stage;
+      for (let i = 0; i < crackMeshes.length; i++) crackMeshes[i].visible = (i === stage);
+    }
+  }
+  function hideCrack() {
+    if (crackStage === -1) return;
+    crackStage = -1;
+    for (const m of crackMeshes) m.visible = false;
+  }
+
+  // small cube burst in the broken block's own colours
+  const partGeo = new THREE.BoxGeometry(1, 1, 1);
+  const particles = [];
+  function spawnBreakParticles(x, y, z, type) {
+    const cols = colorsOf(type);
+    for (let i = 0; i < 10; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: cols[i % (cols.length || 1)] ?? 0x888888,
+        transparent: true, opacity: 1,
+      });
+      const m = new THREE.Mesh(partGeo, mat);
+      const sc = 0.09 + Math.random() * 0.11;
+      m.scale.set(sc, sc, sc);
+      m.position.set(
+        x + 0.5 + (Math.random() - 0.5) * 0.7,
+        y + 0.5 + (Math.random() - 0.5) * 0.7,
+        z + 0.5 + (Math.random() - 0.5) * 0.7,
+      );
+      m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+      islandRoot.add(m);
+      particles.push({
+        m, mat,
+        vx: (Math.random() - 0.5) * 4.5,
+        vy: 2 + Math.random() * 3.5,
+        vz: (Math.random() - 0.5) * 4.5,
+        life: 0.5 + Math.random() * 0.3,
+        age: 0,
+      });
+    }
+  }
+  function updateParticles(dt) {
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.age += dt;
+      if (p.age >= p.life) {
+        islandRoot.remove(p.m);
+        p.mat.dispose();
+        particles.splice(i, 1);
+        continue;
+      }
+      p.vy -= 20 * dt;
+      p.m.position.x += p.vx * dt;
+      p.m.position.y += p.vy * dt;
+      p.m.position.z += p.vz * dt;
+      p.m.rotation.x += dt * 4;
+      p.m.rotation.z += dt * 3;
+      p.mat.opacity = Math.max(0, 1 - p.age / p.life);
+    }
+  }
+
   const cross = document.createElement('div');
   cross.style.cssText = 'position:fixed;left:50%;top:50%;width:12px;height:12px;margin:-6px 0 0 -6px;border:2px solid #fff;border-radius:50%;pointer-events:none;z-index:5;mix-blend-mode:difference;';
   document.body.appendChild(cross);
+
+  // mining progress ring around the crosshair
+  const mineRing = document.createElement('div');
+  mineRing.style.cssText = 'position:fixed;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;pointer-events:none;z-index:5;display:none;';
+  const RING_MASK = 'radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px))';
+  mineRing.style.webkitMask = RING_MASK;
+  mineRing.style.mask = RING_MASK;
+  document.body.appendChild(mineRing);
+  let ringDeg = -1;
+  function updateMineRing() {
+    if (!mining || mineProgress <= 0 || !mineTarget) {
+      if (ringDeg !== -1) { ringDeg = -1; mineRing.style.display = 'none'; }
+      return;
+    }
+    const deg = Math.max(2, Math.round(Math.min(1, mineProgress) * 360));
+    if (deg === ringDeg) return;
+    ringDeg = deg;
+    mineRing.style.display = 'block';
+    mineRing.style.background = `conic-gradient(#ffd27f ${deg}deg, rgba(255,255,255,0.18) ${deg}deg)`;
+  }
 
   const ghost = document.createElement('div');
   ghost.style.cssText = 'position:fixed;left:50%;top:50%;margin:-28px 0 0 14px;font:12px monospace;pointer-events:none;z-index:7;text-shadow:0 1px 2px #000;';
@@ -211,6 +342,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       bMax.z <= pMin.z || bMin.z >= pMax.z);
     if (overlap) return;
     world.blocks.set(`${nx},${ny},${nz}`, id);
+    world.rev = (world.rev || 0) + 1;
     if (mesher && mesher.rebuildAt) mesher.rebuildAt(nx, ny, nz);
     markDirty(world, `${nx},${ny},${nz}`, id, 0);
     inventory[selectedSlot]--;
@@ -224,6 +356,8 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     const t = world.blocks.get(`${x},${y},${z}`);
     const __t2 = world.blocks.get(`${x},${y},${z}`);
     world.blocks.delete(`${x},${y},${z}`);
+    world.rev = (world.rev || 0) + 1;
+    spawnBreakParticles(x, y, z, t);
     if (mesher && mesher.rebuildAt) mesher.rebuildAt(x, y, z);
     markDirty(world, `${x},${y},${z}`, 0, __t2);
     const slot = HOTBAR_BLOCKS.indexOf(t);
@@ -246,6 +380,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       bMax.z <= pMin.z || bMin.z >= pMax.z);
     if (overlap) return false;
     world.blocks.set(`${x},${y},${z}`, id);
+    world.rev = (world.rev || 0) + 1;
     if (mesher && mesher.rebuildAt) mesher.rebuildAt(x, y, z);
     markDirty(world, `${x},${y},${z}`, id, 0);
     inventory[slotIdx]--;
@@ -380,26 +515,31 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       if (mining) {
         const type = world.blocks.get(`${hit.x},${hit.y},${hit.z}`);
         const sl = getSeaLevel ? getSeaLevel() : -2;
-        if (hit.y < sl) { mineProgress = 0; mineTarget = null; }
+        if (hit.y < sl) { mineProgress = 0; mineTarget = null; hideCrack(); }
         else {
           const h = hardnessOf(type) || 1;
           if (mineTarget && (mineTarget.x !== hit.x || mineTarget.y !== hit.y || mineTarget.z !== hit.z)) mineProgress = 0;
           mineTarget = { x: hit.x, y: hit.y, z: hit.z };
           mineHardness = h;
-          mineProgress += dt * (1 / h);
+          // halved mining time: hardness is the old seconds-per-block, doubled here
+          mineProgress += dt * (2 / h);
+          showCrack(hit.x, hit.y, hit.z, Math.min(2, Math.floor(mineProgress * 3)));
           if (mineProgress >= 1) {
             breakBlockAt(hit.x, hit.y, hit.z);
             mineProgress = 0;
             mineTarget = null;
+            hideCrack();
           }
         }
       } else {
         mineProgress = 0;
+        hideCrack();
       }
     } else {
       outline.visible = false;
       mineProgress = 0;
       mineTarget = null;
+      hideCrack();
     }
 
     // ghost preview of tilt change if placed
@@ -431,6 +571,8 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       steps++;
     }
     if (accumulator > 0.1) accumulator = 0;
+    updateMineRing();
+    updateParticles(dt);
   }
 
   function spawn(x, y, z, yawVal) { spawnAt(x, y, z, yawVal); }
