@@ -220,6 +220,21 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   }
   updateHotbar();
 
+  // "Click to play": shown whenever the mouse is free, so the first click is never a no-op
+  const lockHint = document.createElement('div');
+  lockHint.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:rgba(8,16,28,0.38);color:#fff;font:24px sans-serif;text-shadow:0 2px 6px #000;z-index:9;cursor:pointer;text-align:center;';
+  lockHint.innerHTML = '<div>Click to play</div><div style="font:12px monospace;opacity:0.85;">mouse look - WASD to move</div>';
+  document.body.appendChild(lockHint);
+  function syncLockHint() {
+    lockHint.style.display = (showClickHint && !locked) ? 'flex' : 'none';
+  }
+  function requestLock() {
+    const req = canvas.requestPointerLock();
+    if (req && typeof req.catch === 'function') req.catch(() => {});
+  }
+  lockHint.addEventListener('click', () => requestLock());
+  syncLockHint();
+
   window.addEventListener('keydown', e => {
     keys.add(e.code);
     if (e.code.startsWith('Digit')) {
@@ -233,8 +248,11 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     selectedSlot = (selectedSlot + (e.deltaY > 0 ? 1 : -1) + 8) % 8;
     updateHotbar();
   }, { passive: false });
-  canvas.addEventListener('click', () => { if (!locked) canvas.requestPointerLock(); });
-  document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === canvas; });
+  canvas.addEventListener('click', () => { if (!locked) requestLock(); });
+  document.addEventListener('pointerlockchange', () => {
+    locked = document.pointerLockElement === canvas;
+    syncLockHint();
+  });
   document.addEventListener('mousemove', e => {
     if (!locked) return;
     const sens = (window.KEEL_MOUSE_SENS != null) ? window.KEEL_MOUSE_SENS : 1;
@@ -243,7 +261,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     pitch = Math.max(-1.45, Math.min(1.45, pitch));
   });
   canvas.addEventListener('mousedown', e => {
-    if (!locked) { canvas.requestPointerLock(); return; }
+    if (!locked) { requestLock(); return; }
     if (e.button === 0) mining = true;
   });
   window.addEventListener('mouseup', e => {
@@ -586,6 +604,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     update, position, velocity, inventory,
     selectedSlot: () => selectedSlot,
     get locked() { return locked; },
+    lockHint,
     addInventory, refreshHotbar, spawnAt, spawn,
     breakBlockAt, placeBlockAt,
   };

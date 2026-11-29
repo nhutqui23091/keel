@@ -235,6 +235,7 @@ const player = createPlayerControls({
   getSeaLevel: () => tide.seaLevel,
   getTargetHeight: () => tide.seaLevel + 24,
   onWin: () => { if (gameState === STATE.PLAYING) winGame(); },
+  showClickHint: !shotParam,
   onMine: (type) => { audio.tock(); score += 2; showPopup('+2'); updateScoreUI(); if (tutorialStep === 0) tutorialStep = 1; },
   onPlace: (type) => { audio.thunk(); score += 1; showPopup('+1'); updateScoreUI(); if (tutorialStep === 1) tutorialStep = 2; },
 });
