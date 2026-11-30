@@ -16,6 +16,7 @@ import { LEGS, legName } from './campaign/voyage-route.js';
 import { createAudio } from './audio-synth.js';
 import { createScreens } from './screens.js';
 import { createSkyAndLight } from './world/sky-and-light.js';
+import { createSea } from './world/sea.js';
 
 const canvas = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -62,24 +63,8 @@ const islandRoot = mesher.group;
 scene.add(islandRoot);
 world.seaLevel = -2;
 
-// teal sea with foam
-const seaSeg = 96;
-const seaGeo = new THREE.PlaneGeometry(360, 360, seaSeg, seaSeg);
-const seaMat = new THREE.MeshStandardMaterial({ color: 0x2aa8c8, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.86 });
-const sea = new THREE.Mesh(seaGeo, seaMat);
-sea.rotation.x = -Math.PI / 2;
-sea.position.y = -2;
-sea.receiveShadow = true;
-scene.add(sea);
-const seaVerts = seaGeo.attributes.position;
-
-// foam band at the shoreline, follows the tide
-const foamGeo = new THREE.RingGeometry(24, 32, 64);
-const foamMat = new THREE.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0.32, side: THREE.DoubleSide });
-const foam = new THREE.Mesh(foamGeo, foamMat);
-foam.rotation.x = -Math.PI / 2;
-foam.position.y = -2;
-scene.add(foam);
+// the sea: shader ocean with a foam ribbon along the real shoreline
+const sea = createSea({ scene, world, seaLevel: -2, islandRadius: world.radius });
 
 const tide = createDiveTide(DIFFICULTIES[currentDifficulty]);
 const hud = createHud();
@@ -751,15 +736,7 @@ function loop(now) {
   last = now;
   t += dt;
 
-  for (let i = 0; i < seaVerts.count; i++) {
-    const x = seaVerts.getX(i);
-    const y = seaVerts.getY(i);
-    const w = Math.sin(x * 0.08 + t * 1.1) * 0.35 + Math.sin(y * 0.09 + t * 0.85) * 0.25 + Math.sin((x + y) * 0.05 + t * 0.6) * 0.15;
-    seaVerts.setZ(i, w + (tide.diving ? Math.sin(t * 4) * 0.4 : 0));
-  }
-  seaVerts.needsUpdate = true;
-  if (frame % 4 === 0) seaGeo.computeVertexNormals();
-  foam.position.y = tide.seaLevel + 0.05;
+  sea.update(t, dt, { seaLevel: tide.seaLevel, diving: tide.diving, underwater: camera.position.y < tide.seaLevel - 0.2 });
   frame++;
 
   // creature animation
@@ -811,7 +788,6 @@ function loop(now) {
 
     const prevFloor = lastSeaFloor;
     world.seaLevel = td.seaLevel;
-    sea.position.y = td.seaLevel + Math.sin(t * 0.5) * 0.1;
     lastSeaFloor = Math.floor(world.seaLevel);
     if (lastSeaFloor !== prevFloor) mesher.requestRebuildAll();
 
