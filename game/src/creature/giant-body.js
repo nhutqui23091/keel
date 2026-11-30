@@ -20,9 +20,9 @@ export function createGiant({ scene }) {
   const sk = skinCanvas.getContext('2d');
   for (let y = 0; y < 48; y++) {
     for (let x = 0; x < 48; x++) {
-      const v = 0.6 + Math.random() * 0.4;
-      const band = (y % 9 < 2) ? 0.76 : 1.0;
-      const r = Math.round(44 * v * band), g = Math.round(186 * v * band), b = Math.round(138 * v * band);
+      const v = 0.76 + Math.random() * 0.24;
+      const band = (y % 9 < 2) ? 0.86 : 1.0;
+      const r = Math.round(30 * v * band), g = Math.round(148 * v * band), b = Math.round(112 * v * band);
       sk.fillStyle = `rgb(${r},${g},${b})`;
       sk.fillRect(x, y, 1, 1);
     }
@@ -31,9 +31,9 @@ export function createGiant({ scene }) {
   skinTex.magFilter = THREE.NearestFilter;
   skinTex.minFilter = THREE.NearestFilter;
   skinTex.colorSpace = THREE.SRGBColorSpace;
-  const skinMat = new THREE.MeshStandardMaterial({ map: skinTex, color: 0xffffff, roughness: 0.82, emissive: 0x2f7a58, emissiveIntensity: 0.35 });
-  const bellyMat = new THREE.MeshStandardMaterial({ color: 0xcfe0cf, roughness: 0.92, emissive: 0x3a6a5a, emissiveIntensity: 0.12 });
-  const darkMat = new THREE.MeshStandardMaterial({ color: 0x163025, roughness: 0.95 });
+  const skinMat = new THREE.MeshStandardMaterial({ map: skinTex, color: 0xffffff, roughness: 0.82, emissive: 0x1d5340, emissiveIntensity: 0.18 });
+  const bellyMat = new THREE.MeshStandardMaterial({ color: 0xcfe0cf, roughness: 0.92, emissive: 0x3f7263, emissiveIntensity: 0.55 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e4337, roughness: 0.95 });
 
   // ---- shell: a flattened dome whose equator sits just under the waves ------
   const domeGeo = new THREE.SphereGeometry(SHELL_R, 40, 20, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
@@ -41,6 +41,12 @@ export function createGiant({ scene }) {
   dome.position.set(0, -1.7, 0);
   dome.scale.set(1, 0.40, 1);
   group.add(dome);
+
+  // dark rim along the waterline so the shell edge reads
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(SHELL_R - 0.2, 0.55, 6, 64), darkMat);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = -1.7;
+  group.add(rim);
 
   // pale belly under the shell
   const bellyGeo = new THREE.SphereGeometry(SHELL_R * 0.93, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
@@ -67,12 +73,15 @@ export function createGiant({ scene }) {
   head.scale.setScalar(1.9);
   group.add(head);
 
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.6, 4.2), skinMat);
+  neck.position.set(0, 1.2, 2.4);
+  head.add(neck);
   const cranium = new THREE.Mesh(new THREE.BoxGeometry(6.4, 5.2, 6), skinMat);
   cranium.position.set(0, 5.2, 1.2);
   head.add(cranium);
   // brow ridge over the eye
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(6.6, 1.0, 2.2), darkMat);
-  brow.position.set(0, 7.9, 2.6);
+  const brow = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.9, 1.1), darkMat);
+  brow.position.set(0, 8.0, 2.9);
   head.add(brow);
   // snout: two stacked boxes so it steps down to the jaw
   const snout = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.4, 3.4), skinMat);
@@ -84,7 +93,7 @@ export function createGiant({ scene }) {
   const jaw = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.9, 3.8), darkMat);
   jaw.position.set(0, 2.2, 4.4);
   head.add(jaw);
-  const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.18, 3.9), new THREE.MeshBasicMaterial({ color: 0x081410 }));
+  const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.12, 3.9), new THREE.MeshBasicMaterial({ color: 0x0a1a16 }));
   mouthLine.position.set(0, 2.68, 4.4);
   head.add(mouthLine);
   // nostrils

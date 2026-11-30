@@ -18,6 +18,7 @@ import { createScreens } from './screens.js';
 import { createSkyAndLight } from './world/sky-and-light.js';
 import { createSea } from './world/sea.js';
 import { createGiant } from './creature/giant-body.js';
+import { createFx } from './world/fx.js';
 
 const canvas = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -65,6 +66,7 @@ scene.add(islandRoot);
 world.seaLevel = -2;
 
 // the sea: shader ocean with a foam ribbon along the real shoreline
+const fx = createFx({ scene, world });
 const sea = createSea({ scene, world, seaLevel: -2, islandRadius: world.radius });
 
 const tide = createDiveTide(DIFFICULTIES[currentDifficulty]);
@@ -140,7 +142,7 @@ waveRing.rotation.x = Math.PI / 2;
 scene.add(waveRing);
 
 // creature: the voxel giant that carries the island (shell dome, head, flippers, tail)
-const giant = createGiant({ scene });
+const giant = createGiant({ scene: islandRoot });
 const creature = giant.group;
 const creatureBoxes = giant.boxes;
 
@@ -638,6 +640,7 @@ function loop(now) {
   t += dt;
 
   sea.update(t, dt, { seaLevel: tide.seaLevel, diving: tide.diving, underwater: camera.position.y < tide.seaLevel - 0.2 });
+  fx.update(t, dt, { seaLevel: tide.seaLevel, diving: tide.diving });
   frame++;
 
   // creature animation (breathing, blink, head-turn, paddle, dive lift)
