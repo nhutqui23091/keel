@@ -5,6 +5,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { BLOCK, BLOCKS, isSolid, hardnessOf, colorsOf } from './block-types.js';
 import { markDirty, placementTiltDelta } from './keel-balance.js';
+import { createHotbar } from './ui/hotbar.js';
 
 const HOTBAR_BLOCKS = [BLOCK.BASALT, BLOCK.STONE, BLOCK.DRIFTWOOD, BLOCK.MOSS, BLOCK.SAND, BLOCK.BRASS, BLOCK.LANTERN, BLOCK.CORAL, BLOCK.FLOAT_MOSS];
 
@@ -16,7 +17,7 @@ const HZ = PLAYER_W / 2 - 0.001;
 const HY = PLAYER_H / 2 - 0.001;
 const EPS = 0.001;
 
-export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, creatureBoxes = [], getSeaLevel, getTargetHeight, onWin, onMine, onPlace, onWashedAshore, showClickHint = true }) {
+export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, creatureBoxes = [], getSeaLevel, getTargetHeight, onWin, onMine, onPlace, onWashedAshore, showClickHint = true, worldLabels = null }) {
   const keys = new Set();
   let locked = false;
   let yaw = 0, pitch = 0;
@@ -191,75 +192,33 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   }
 
   const ghost = document.createElement('div');
-  ghost.style.cssText = 'position:fixed;left:50%;top:50%;margin:-28px 0 0 14px;font:12px monospace;pointer-events:none;z-index:7;text-shadow:0 1px 2px #000;';
+  ghost.style.cssText = 'position:fixed;left:50%;top:50%;margin:-28px 0 0 14px;padding:4px 10px;border-radius:9px;background:rgba(9,14,22,0.86);border:1px solid rgba(255,255,255,0.16);font:700 12px/1 var(--font);pointer-events:none;z-index:7;display:none;';
   document.body.appendChild(ghost);
 
   const waterHint = document.createElement('div');
   waterHint.textContent = 'SPACE swim up / climb';
-  waterHint.style.cssText = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);padding:7px 14px;border-radius:9px;background:rgba(8,16,28,0.78);border:1px solid rgba(159,214,255,0.6);color:#dff4ff;font:700 14px monospace;text-shadow:0 1px 2px #000;pointer-events:none;z-index:7;display:none;';
+  waterHint.style.cssText = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);padding:7px 14px;border-radius:9px;background:rgba(9,14,22,0.86);border:1px solid rgba(79,209,197,0.5);color:#4FD1C5;font:700 12px var(--font);letter-spacing:.08em;pointer-events:none;z-index:7;display:none;';
   document.body.appendChild(waterHint);
 
-  const hotbar = document.createElement('div');
-  hotbar.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:8px;background:rgba(0,0,0,0.45);border-radius:8px;z-index:6;pointer-events:none;';
-  document.body.appendChild(hotbar);
-  const slotEls = [];
-  for (let i = 0; i < HOTBAR_BLOCKS.length; i++) {
-    const slot = document.createElement('div');
-    slot.style.cssText = 'width:68px;height:64px;border:2px solid #888;border-radius:6px;position:relative;background:rgba(255,255,255,0.08);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:10px monospace;color:#fff;';
-    const icon = document.createElement('div');
-    icon.style.cssText = 'width:18px;height:18px;border-radius:3px;border:1px solid rgba(0,0,0,0.45);';
-    const label = document.createElement('div');
-    label.style.cssText = 'font-size:10px;line-height:1;font-weight:bold;';
-    const countEl = document.createElement('div');
-    countEl.style.cssText = 'font-size:9px;line-height:1;';
-    const weightEl = document.createElement('div');
-    weightEl.style.cssText = 'font-size:9px;line-height:1;opacity:0.75;';
-    slot.append(icon, label, countEl, weightEl);
-    hotbar.appendChild(slot);
-    slotEls.push({ slot, icon, label, countEl, weightEl, blockId: -1, count: -1, weight: -1, sel: null });
-  }
-
-  function blockColor(id) {
-    const info = BLOCKS[id];
-    return info && info.colors && info.colors[0] ? '#' + info.colors[0].toString(16).padStart(6, '0') : '#888';
-  }
+  const hotbar = createHotbar();
   function updateHotbar() {
     for (let i = 0; i < HOTBAR_BLOCKS.length; i++) {
       const id = HOTBAR_BLOCKS[i];
       const info = BLOCKS[id];
-      const el = slotEls[i];
-      if (el.blockId !== id) {
-        el.blockId = id;
-        el.icon.style.background = blockColor(id);
-        el.label.textContent = info.name;
-      }
       const n = inventory[i];
-      if (el.count !== n) {
-        el.count = n;
-        if (n > 0) {
-          el.countEl.textContent = `x${n}`;
-          el.countEl.style.opacity = '1';
-        } else {
-          const where = (id === BLOCK.BRASS || id === BLOCK.FLOAT_MOSS) ? 'in crates'
-            : (id === BLOCK.CORAL) ? 'on the shore' : '';
-          el.countEl.textContent = where || 'x0';
-          el.countEl.style.opacity = '0.6';
-        }
-      }
-      if (el.weight !== info.weight) {
-        el.weight = info.weight;
-        el.weightEl.textContent = `weight ${info.weight}`;
-      }
-      const sel = (i === selectedSlot);
-      if (el.sel !== sel) {
-        el.sel = sel;
-        el.slot.style.borderColor = sel ? '#ffd27f' : '#888';
-        el.slot.style.background = sel ? 'rgba(255,210,127,0.22)' : 'rgba(255,255,255,0.08)';
-        el.slot.style.boxShadow = sel ? '0 0 10px rgba(255,210,127,0.65)' : 'none';
-      }
+      const avail = (id === BLOCK.BRASS || id === BLOCK.FLOAT_MOSS) ? 'in crates'
+        : (id === BLOCK.CORAL) ? 'on the shore' : '';
+      hotbar.setSlot(i, {
+        name: info.name,
+        count: n,
+        weight: info.weight,
+        selected: i === selectedSlot,
+        available: (n <= 0) ? (avail || 'x0') : null,
+      });
     }
   }
   updateHotbar();
+  function setUiVisibleHotbar(v) { hotbar.setVisible(v); }
 
   // "Click to play": shown whenever the mouse is free, so the first click is never a no-op
   const lockHint = document.createElement('div');
@@ -702,10 +661,18 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
         const py = hit.y + hit.normal.y;
         const pz = hit.z + hit.normal.z;
         const delta = placementTiltDelta(world, { playerLocal: position, driftX: 0, driftZ: 0 }, { x: px, y: py, z: pz, type: id });
-        ghost.style.display = 'block';
-        ghost.textContent = `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}°`;
-        ghost.style.color = delta < 0 ? '#2ecc71' : '#e74c3c';
+        const text = `${BLOCKS[id].name.toUpperCase()} · ${BLOCKS[id].weight} t · ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}° LIST`;
+        const color = delta < 0 ? '#5BE39B' : '#FF5A5F';
+        if (worldLabels && worldLabels.setGhost) {
+          worldLabels.setGhost(text, color, { x: px + 0.5, y: py + 1.2, z: pz + 0.5 });
+          ghost.style.display = 'none';
+        } else {
+          ghost.style.display = 'block';
+          ghost.textContent = text;
+          ghost.style.color = color;
+        }
       } else {
+        if (worldLabels && worldLabels.hideGhost) worldLabels.hideGhost();
         ghost.style.display = 'none';
       }
     }
@@ -753,7 +720,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   function refreshHotbar() { updateHotbar(); }
   function setUiVisible(v) {
     uiVisible = !!v;
-    hotbar.style.display = v ? 'flex' : 'none';
+    hotbar.setVisible(v);
     cross.style.display = v ? 'block' : 'none';
     ghost.style.display = 'none';
     mineRing.style.display = 'none';

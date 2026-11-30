@@ -142,6 +142,29 @@ export function createChunkMesher(world) {
   const group = new THREE.Group();
   group.name = 'islandRoot';
 
+  // WEIGHT VIEW: tint every block by how much it pushes the list.
+  const tint = { on: false, ax: 0, az: 0, comX: 0, comZ: 0 };
+  function setWeightView(on, info) {
+    tint.on = !!on;
+    if (info) {
+      tint.ax = Math.sin(info.tiltZ || 0);
+      tint.az = -Math.sin(info.tiltX || 0);
+      tint.comX = info.comX || 0;
+      tint.comZ = info.comZ || 0;
+    }
+  }
+  function weightTint(x, z) {
+    const dx = x + 0.5 - tint.comX;
+    const dz = z + 0.5 - tint.comZ;
+    const push = dx * tint.ax + dz * tint.az;
+    const mag = Math.min(1, Math.abs(push) / 14);
+    // red tips, blue balances; brightness grows with the push
+    const r = push > 0 ? 0.55 + 0.45 * mag : 0.12 + 0.1 * mag;
+    const g = 0.18 + 0.08 * (1 - mag);
+    const b = push > 0 ? 0.16 + 0.1 * mag : 0.6 + 0.4 * mag;
+    return [r, g, b];
+  }
+
   const rebuildQueue = new Set();
 
   function chunkKey(cx, cz) { return `${cx},${cz}`; }
@@ -199,6 +222,7 @@ export function createChunkMesher(world) {
           if (!isSolid(type)) continue;
           const drowned = y < seaLevel;
           const cf = drowned ? 0.45 : 1.0;
+          const wt = tint.on ? weightTint(x, z) : null;
           for (const face of FACES) {
             const [dx, dy, dz] = face.dir;
             const nx = x + dx, ny = y + dy, nz = z + dz;
@@ -217,7 +241,8 @@ export function createChunkMesher(world) {
               uvs.push(u, v);
               const ao = aoAt(x, y, z, face.dir, face.corners[i]);
               const sh = cf * ao;
-              colors.push(sh, sh, sh);
+              if (wt) colors.push(wt[0] * sh, wt[1] * sh, wt[2] * sh);
+              else colors.push(sh, sh, sh);
             }
             indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
             vi += 4;
@@ -313,5 +338,5 @@ export function createChunkMesher(world) {
     return n;
   }
 
-  return { group, material, atlas: tex, chunks, buildAll, rebuildChunk, rebuildAt, chunkOf, CHUNK, enqueueChunk, requestRebuildAll, processRebuilds, rebuildQueue };
+  return { group, material, atlas: tex, chunks, buildAll, rebuildChunk, rebuildAt, chunkOf, CHUNK, enqueueChunk, requestRebuildAll, processRebuilds, rebuildQueue, setWeightView, get weightView() { return tint.on; } };
 }

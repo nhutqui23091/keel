@@ -6,7 +6,13 @@ import { createChunkMesher } from './chunk-mesher.js';
 import { createPlayerControls } from './player-controls.js';
 import { updateTilt, checkCapsize, shedLooseBlock, resetKeel, forceTilt, setTiltSensitivity, initWorldTotals, markDirty } from './keel-balance.js';
 import { createDiveTide } from './dive-tide.js';
-import { createHud } from './hud.js';
+import { createHud } from './ui/hud.js';
+import { createTitleScreen } from './ui/title-screen.js';
+import { createWeightView } from './ui/weight-view.js';
+import { createWorldLabels } from './ui/world-labels.js';
+import { createCreatureMood } from './creature/creature-mood.js';
+import { createBuildOrders } from './campaign/build-orders.js';
+import { LEGS, legName } from './campaign/voyage-route.js';
 import { createAudio } from './audio-synth.js';
 import { createScreens } from './screens.js';
 
@@ -101,6 +107,12 @@ const tide = createDiveTide(DIFFICULTIES[currentDifficulty]);
 const hud = createHud();
 const audio = createAudio();
 const screens = createScreens();
+const titleScreen = createTitleScreen();
+const weightView = createWeightView();
+const worldLabels = createWorldLabels({ camera, islandRoot });
+const creatureMood = createCreatureMood();
+const buildOrders = createBuildOrders(0);
+window.weightView = weightView;
 
 const tutorialEl = document.createElement('div');
 tutorialEl.style.cssText = 'position:fixed;bottom:90px;left:50%;transform:translateX(-50%);color:#fff;font:14px sans-serif;text-shadow:0 1px 2px #000;background:rgba(0,0,0,0.45);padding:8px 14px;border-radius:8px;z-index:7;pointer-events:none;display:none;';
@@ -392,6 +404,7 @@ const player = createPlayerControls({
   getTargetHeight: () => tide.seaLevel + 24,
   onWin: () => { if (gameState === STATE.PLAYING) winGame(); },
   showClickHint: !shotParam,
+  worldLabels,
   onWashedAshore: () => {
     score = Math.max(0, score - 20);
     updateScoreUI();
