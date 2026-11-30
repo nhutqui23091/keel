@@ -351,7 +351,7 @@ const spawnEdge = world.radius - 4;
 const spawnH = (world.heights && world.heights.get(`${spawnEdge},0`)) || 10;
 player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
 
-screens.show(`<h1 class='keel-logo'>KEEL</h1><p class='keel-tag'>Build high. Stay balanced. Don't capsize.</p><div class='keel-rules'>⚖ weight → tilt → 💥 capsize</div><p class='keel-controls'>WASD move · Space jump · Shift sprint<br/>LMB mine (hold) · RMB place · 1-8 / wheel hotbar<br/>Esc pause</p><p class='keel-enter'>Press ENTER to start</p><p class='keel-best'>Best: ${best}</p>`);
+screens.show(`<div style="background:rgba(8,16,28,0.88);border:2px solid rgba(255,210,127,0.65);border-radius:18px;padding:30px 46px;max-width:760px;box-shadow:0 0 48px rgba(0,0,0,0.7);text-align:center;"><h1 class='keel-logo'>KEEL</h1><p class='keel-tag'>Build high. Stay balanced. Don't capsize.</p><div style="display:flex;gap:18px;justify-content:center;align-items:center;margin:14px 0;font:700 18px sans-serif;color:#fff;"><span>🧱 weight</span><span style="opacity:0.6;">→</span><span>🏝️ tilt</span><span style="opacity:0.6;">→</span><span>💥 capsize</span></div><p style="font:700 18px sans-serif;color:#ffd27f;margin:8px 0;">Light a lantern in the golden beam to win</p><div style="background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);border-radius:10px;padding:12px 18px;font:13px monospace;color:#fff;margin:12px 0;line-height:1.7;">WASD move · Space jump · Shift sprint<br/>LMB mine (hold) · RMB place · 1-8 / wheel hotbar<br/>Esc pause</div><p class='keel-enter'>Press ENTER to start</p><p class='keel-best'>Best: ${best}</p></div>`);
 
 // screenshot scenes
 window.__shotReady = false;
