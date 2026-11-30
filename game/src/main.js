@@ -452,6 +452,17 @@ if (shotParam) {
     player.setUiVisible(false);
     gameState = STATE.TITLE;
   }
+  if (shotParam === '5') {
+    hideHud();
+    player.setUiVisible(false);
+    setTimeout(() => {
+      maxH = 24; maxTilt = 6; brassEarned = 6; savedByMoss = true;
+      runStats.height = 720; runStats.balance = 200; runStats.build = 120; runStats.crates = 225; runStats.time = 60;
+      score = 1325; updateScoreUI();
+      gameState = STATE.WIN;
+      screens.show(`<h1>SPIRE LIT</h1><p class="end-line">Max height ${maxH} \u00b7 Max tilt ${maxTilt.toFixed(1)}\u00b0 \u00b7 0s</p>${breakdownHTML()}<p>Press R to restart.</p>`);
+    }, 0);
+  }
 }
 
 let last = performance.now();
