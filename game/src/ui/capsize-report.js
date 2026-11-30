@@ -51,8 +51,10 @@ function drawRoll(canvas, roll, dives, tipIndex) {
     c.fillStyle = g === 35 ? '#FF7A7F' : 'rgba(198,220,228,0.55)';
     c.fillText(g === 35 ? '35°' : String(g), pad.l - 6, y);
   }
-  c.textAlign = 'right'; c.fillStyle = 'rgba(255,122,127,0.75)'; c.font = '800 9px "Segoe UI", system-ui, sans-serif';
-  c.fillText('CAPSIZE', w - pad.r, Y(35) - 4);
+  // the capsize line is labelled inside the plot at its left end, clear of the
+  // marker and the tip label that end the run at the right edge
+  c.textAlign = 'left'; c.fillStyle = 'rgba(255,122,127,0.75)'; c.font = '800 9px "Segoe UI", system-ui, sans-serif';
+  c.fillText('CAPSIZE AT 35\u00b0', pad.l + 4, Y(35) - 5);
 
   // the run
   c.beginPath(); c.moveTo(X(0), Y(roll[0]));
@@ -69,6 +71,7 @@ function drawRoll(canvas, roll, dives, tipIndex) {
 
   // dive markers
   c.font = '800 8px "Segoe UI", system-ui, sans-serif'; c.textAlign = 'center';
+  let diveRow = 0, lastDiveX = -999;
   for (const i of dives) {
     if (i < 0 || i >= roll.length) continue;
     const x = X(i);
@@ -77,7 +80,11 @@ function drawRoll(canvas, roll, dives, tipIndex) {
     c.fillStyle = '#4FD1C5';
     c.beginPath(); c.moveTo(x, Y(roll[i]) - 7); c.lineTo(x - 4.5, Y(roll[i]) - 1); c.lineTo(x + 4.5, Y(roll[i]) - 1); c.closePath(); c.fill();
     c.fillStyle = 'rgba(79,209,197,0.8)';
-    c.fillText('DIVE', x, pad.t + 8);
+    // keep the tag inside the plot and stagger close markers so tags never collide
+    const lx = Math.min(w - pad.r - 16, Math.max(pad.l + 16, x));
+    diveRow = lx - lastDiveX < 40 ? 1 - diveRow : 0;
+    lastDiveX = lx;
+    c.fillText('DIVE', lx, pad.t + 8 + diveRow * 11);
   }
 
   // the block that tipped it
@@ -91,7 +98,8 @@ function drawRoll(canvas, roll, dives, tipIndex) {
     c.beginPath(); c.arc(x, y, 8.5, 0, Math.PI * 2); c.stroke();
     c.font = '800 10px "Segoe UI", system-ui, sans-serif';
     c.textAlign = 'right'; c.fillStyle = '#FF8A8D';
-    c.fillText('BASALT · 5 t', x - 12, y - 11);
+    // below the marker, clear of the 35° line and the DIVE tags above
+    c.fillText('BASALT · 5 t', Math.min(x - 10, w - pad.r - 10), y + 15);
   }
 
   c.textAlign = 'left'; c.textBaseline = 'alphabetic';

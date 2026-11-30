@@ -255,16 +255,17 @@ export function createGiant({ scene }) {
   box(1.2, 0.16, 0.9, mossMat, 1.9, 8.46, 0.2);
   box(0.9, 0.16, 1.6, mossMat, 0.4, 8.5, 3.6);
 
-  // the eye: amber iris, dark vertical slit, a white glint under the brow
-  const socket = box(2.8, 2.6, 0.7, darkMat, -1.9, 6.6, 4.95);
-  const rim = box(3.0, 2.8, 0.5, rimMat, -1.9, 6.6, 5.12);
+  // the eye rides the left cheek, under the brow: amber iris, dark vertical
+  // slit, a white glint. It sits proud of the skull so a side view reads it.
+  const socket = box(0.6, 2.7, 2.9, darkMat, -3.0, 6.5, 3.7);
+  const rim = box(0.5, 2.9, 3.1, rimMat, -3.12, 6.5, 3.7);
   rim.visible = false;
-  const eye = box(1.9, 1.7, 0.3, irisMat, -1.9, 6.55, 5.28);
-  const pupil = box(0.5, 1.5, 0.14, pupilMat, -1.9, 6.55, 5.46);
-  box(0.42, 0.42, 0.1, glintMat, -2.32, 7.02, 5.5);
-  const lid = box(2.2, 1.9, 0.42, skinMat, -1.9, 7.85, 5.32);
+  const eye = box(0.3, 1.5, 1.7, irisMat, -3.2, 6.5, 3.8);
+  const pupil = box(0.14, 1.3, 0.5, pupilMat, -3.35, 6.5, 3.8);
+  box(0.1, 0.45, 0.45, glintMat, -3.36, 6.95, 3.3);
+  const lid = box(0.42, 1.9, 2.3, skinMat, -3.22, 7.65, 3.7);
   const eyeLight = new THREE.PointLight(0xffa528, 3.6, 20, 2);
-  eyeLight.position.set(-1.9, 6.6, 6.6);
+  eyeLight.position.set(-4.4, 6.5, 4.4);
   head.add(eyeLight);
 
   // foam collar where the neck meets the water, and a few drips off the jaw
@@ -316,6 +317,8 @@ export function createGiant({ scene }) {
 
   // a scene can aim the skull without touching the rest of the creature
   let headYawBias = 0;
+  let headLiftBias = 0;
+  let headPitchBias = 0;
   const mouthBase = mouthLine.material.color.clone();
   const flipperSink = { L: 0, R: 0 };
   let blinkT = Math.random() * 3;
@@ -328,10 +331,10 @@ export function createGiant({ scene }) {
     const nod = Math.sin(t * 0.4) * 0.12;
     const turn = Math.sin(t * 0.23) * 0.22 + (mood === 'BUCKING' ? Math.sin(t * 7) * 0.05 : 0);
     head.rotation.y = turn + 0.95 + headYawBias + (opts.headYaw || 0);
-    head.rotation.x = nod;
+    head.rotation.x = nod + headPitchBias;
     // the neck holds the skull clear of the swell: the leviathan carries its
     // head high even when the island is heeled hard over
-    head.position.y = 5.6 + diveT * 0.9 + (opts.headLift || 0) + Math.sin(t * 0.6) * 0.12;
+    head.position.y = 5.6 + diveT * 0.9 + headLiftBias + (opts.headLift || 0) + Math.sin(t * 0.6) * 0.12;
     head.position.z = SHELL_R - 2 + diveT * 0.15;
     jaw.rotation.x = 0.06 + Math.max(0, Math.sin(t * 0.5)) * 0.05 + (mood === 'DIVING' ? 0.1 : 0);
 
@@ -387,6 +390,8 @@ export function createGiant({ scene }) {
   return {
     group, boxes, update, updateBoxes, flipperSink, flippers: [flipperL, flipperR],
     setHeadYaw(v) { headYawBias = v; },
+    setHeadLift(v) { headLiftBias = v; },
+    setHeadPitch(v) { headPitchBias = v; },
   };
 }
 

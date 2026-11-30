@@ -95,6 +95,14 @@ const weightView = createWeightView(hud.root);
 // same totals the solver tilts on; nothing is typed in.
 const weightArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 2, 0), 8, 0xff5a5f, 2.6, 1.5);
 weightArrow.visible = false;
+// drawn over the blocks it measures: the lever lies just above the top surface,
+// so without depthTest off the deck would swallow it
+for (const m of [weightArrow.line.material, weightArrow.cone.material]) {
+  m.depthTest = false;
+  m.depthWrite = false;
+}
+weightArrow.line.renderOrder = 12;
+weightArrow.cone.renderOrder = 12;
 islandRoot.add(weightArrow);
 const weightLabel = document.createElement('div');
 weightLabel.style.cssText = 'position:fixed;left:0;top:0;transform:translate(-50%,-50%);display:none;pointer-events:none;z-index:9;font:900 13px/1 var(--font);color:#0b0f14;background:#FFB347;padding:5px 9px;border-radius:5px;letter-spacing:.04em;font-variant-numeric:tabular-nums;';
@@ -125,13 +133,29 @@ function weightInfo() {
   return { tmax, load, top };
 }
 
+// a world label may never sit on top of a HUD panel: the chips are placed where
+// their column lands, so their position has to be tested against the panels
+let panelRects = null;
+let panelRectsAt = 0;
+function overPanel(px, py) {
+  if (!panelRects || performance.now() - panelRectsAt > 800) {
+    panelRects = [...document.querySelectorAll('.keel-panel')]
+      .filter((n) => n.offsetParent !== null)
+      .map((n) => n.getBoundingClientRect());
+    panelRectsAt = performance.now();
+  }
+  return panelRects.some((r) => px > r.left - 8 && px < r.right + 8 && py > r.top - 8 && py < r.bottom + 8);
+}
+
 const projVec = new THREE.Vector3();
 function placeAtScreen(el, x, y, z) {
   projVec.set(x, y, z);
   islandRoot.localToWorld(projVec);
   projVec.project(camera);
   const onScreen = projVec.z < 1 && Math.abs(projVec.x) < 1.05 && Math.abs(projVec.y) < 1.05;
-  el.style.display = onScreen ? 'block' : 'none';
+  const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+  const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+  el.style.display = onScreen && !overPanel(sx, sy) ? 'block' : 'none';
   el.style.left = ((projVec.x * 0.5 + 0.5) * window.innerWidth).toFixed(0) + 'px';
   el.style.top = ((-projVec.y * 0.5 + 0.5) * window.innerHeight).toFixed(0) + 'px';
 }
@@ -151,12 +175,12 @@ function updateWeightOverlay() {
   const len = Math.max(1, info.load.leverArm);
   const dir = new THREE.Vector3(info.load.loadX, 0, info.load.loadZ);
   if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
-  // float the annotation above the deck so the arrow is never buried in blocks
-  weightArrow.position.set(0, 20, 0);
+  // lay the lever just above the top surface, from the keel to the load
+  weightArrow.position.set(0, 1.5, 0);
   weightArrow.setDirection(dir.clone().normalize());
   weightArrow.setLength(len, Math.max(2, len * 0.2), Math.max(1.2, len * 0.1));
   weightLabel.textContent = `LEVER ${len.toFixed(0)} m`;
-  placeAtScreen(weightLabel, info.load.loadX * 0.5, 20, info.load.loadZ * 0.5);
+  placeAtScreen(weightLabel, info.load.loadX, 1.5, info.load.loadZ);
   info.top.forEach((c, i) => {
     weightChips[i].textContent = `${Math.round(c.w).toLocaleString('en-US')} t`;
     placeAtScreen(weightChips[i], c.x + 0.5, c.y + 1.2, c.z + 0.5);

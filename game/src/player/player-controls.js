@@ -599,6 +599,12 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     const delta = placementTiltDelta(world, { playerLocal: position, driftX: 0, driftZ: 0 }, { x: px, y: py, z: pz, type: id });
     const text = `${BLOCKS[id].name.toUpperCase()} \u00b7 ${BLOCKS[id].weight} t \u00b7 ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}\u00b0 LIST`;
     const color = delta < 0 ? '#5BE39B' : '#FF5A5F';
+    // a staged still has parked the keeper: no live aim, so no prediction tag
+    if (ghostLocked) {
+      if (worldLabels && worldLabels.setGhost) worldLabels.setGhost(null);
+      ghost.style.display = 'none';
+      return { delta, text, color };
+    }
     if (worldLabels && worldLabels.setGhost) {
       worldLabels.setGhost(text, color, { x: px + 0.5, y: py + 1.2, z: pz + 0.5 });
       ghost.style.display = 'none';

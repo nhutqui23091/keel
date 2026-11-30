@@ -31,7 +31,8 @@ export function createChunkMesher(world) {
     roughness: 0.85, metalness: 0.05, vertexColors: true,
   });
   // WEIGHT VIEW is a data view: no atlas, so the torque tint reads as pure hue
-  const weightMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
+  // lit, so a tinted block still shows its own faces turning away from the sun
+  const weightMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 
   const chunks = new Map();
   const group = new THREE.Group();
