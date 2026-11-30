@@ -103,7 +103,7 @@ function cloudTexture() {
 
 export function createSkyAndLight(scene, renderer) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.22;
+  renderer.toneMappingExposure = 1.32;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   // warm horizon haze; the sea shader fades into this same colour
@@ -148,7 +148,7 @@ export function createSkyAndLight(scene, renderer) {
   scene.add(fill);
 
   // soft warm fill from the camera side so the island is not a black backlit lump
-  const front = new THREE.DirectionalLight(0xffcf9e, 0.85);
+  const front = new THREE.DirectionalLight(0xffcf9e, 1.05);
   front.position.set(-40, 34, 90);
   scene.add(front);
 

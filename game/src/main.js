@@ -566,6 +566,9 @@ if (shotParam) {
   if (shotParam === '4') {
     hideHud();
     player.setUiVisible(false);
+    ring.visible = false;
+    beam.visible = false;
+    creature.rotation.y = Math.PI / 2;
     best = 1131;
     updateScoreUI();
     renderTitle();
@@ -761,7 +764,7 @@ function loop(now) {
   frame++;
 
   // creature animation (breathing, blink, head-turn, paddle, dive lift)
-  giant.update(t, dt, { seaLevel: tide.seaLevel, mood: creatureMood.mood, roll: islandRoot.rotation.x, rollZ: islandRoot.rotation.z, headLift: shotParam === '1' ? 7.0 : 0, headYaw: 0 });
+  giant.update(t, dt, { seaLevel: tide.seaLevel, mood: creatureMood.mood, roll: islandRoot.rotation.x, rollZ: islandRoot.rotation.z, headLift: shotParam === '1' ? 7.0 : 0, headYaw: shotParam === '4' ? -0.95 : 0 });
 
   if (gameState === STATE.PLAYING) {
     const td = tide.update(dt);
@@ -1007,9 +1010,14 @@ function loop(now) {
   sky.update(dt, t, camera);
 
   if (gameState === STATE.TITLE) {
-    const r = shotParam === '4' ? 44 : 62;
-    camera.position.set(Math.cos(t * 0.22) * r, shotParam === '4' ? 20 : 28, Math.sin(t * 0.22) * r);
-    camera.lookAt(shotParam === '4' ? -16 : 0, shotParam === '4' ? 12 : 6, 0);
+    if (shotParam === '4') {
+      camera.position.set(58, 11, 68);
+      camera.lookAt(-52, 8, 2);
+      camera.rotation.z = 0;
+    } else {
+      camera.position.set(Math.cos(t * 0.22) * 62, 28, Math.sin(t * 0.22) * 62);
+      camera.lookAt(0, 6, 0);
+    }
   }
 
   renderer.render(scene, camera);
