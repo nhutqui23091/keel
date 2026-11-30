@@ -17,6 +17,7 @@ import { createAudio } from './audio-synth.js';
 import { createScreens } from './screens.js';
 import { createSkyAndLight } from './world/sky-and-light.js';
 import { createSea } from './world/sea.js';
+import { createGiant } from './creature/giant-body.js';
 
 const canvas = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -138,110 +139,10 @@ const waveRing = new THREE.Mesh(waveGeo, waveMat);
 waveRing.rotation.x = Math.PI / 2;
 scene.add(waveRing);
 
-// creature: recognisable voxel head (snout + big glowing eye) at one end, tail at the other
-const creature = new THREE.Group();
-// pixel-noise skin texture so the creature is not one flat slab
-const skinCanvas = document.createElement('canvas');
-skinCanvas.width = 32; skinCanvas.height = 32;
-const sk = skinCanvas.getContext('2d');
-for (let y = 0; y < 32; y++) {
-  for (let x = 0; x < 32; x++) {
-    const v = 0.7 + Math.random() * 0.3;
-    const band = (y % 8 < 2) ? 0.72 : 1.0;
-    const r = Math.round(58 * v * band), g = Math.round(196 * v * band), b = Math.round(146 * v * band);
-    sk.fillStyle = `rgb(${r},${g},${b})`;
-    sk.fillRect(x, y, 1, 1);
-  }
-}
-const skinTex = new THREE.CanvasTexture(skinCanvas);
-skinTex.magFilter = THREE.NearestFilter;
-skinTex.minFilter = THREE.NearestFilter;
-skinTex.colorSpace = THREE.SRGBColorSpace;
-const skinMat = new THREE.MeshStandardMaterial({ map: skinTex, color: 0xffffff, roughness: 0.8, emissive: 0x2f7a58, emissiveIntensity: 0.55 });
-const darkMat = new THREE.MeshStandardMaterial({ color: 0x163025, roughness: 0.95 });
-
-// cranium, brow ridge, snout, jaw: stacked voxel boxes
-const headGeo = new THREE.BoxGeometry(5, 4, 5);
-const head = new THREE.Mesh(headGeo, skinMat);
-head.position.set(28, 6, 0);
-creature.add(head);
-const browGeo = new THREE.BoxGeometry(0.7, 1.0, 5.1);
-const brow = new THREE.Mesh(browGeo, darkMat);
-brow.position.set(30.6, 7.6, 0);
-creature.add(brow);
-const snoutGeo = new THREE.ConeGeometry(1.5, 2, 4);
-const snout = new THREE.Mesh(snoutGeo, skinMat);
-snout.position.set(31, 5, 0);
-snout.rotation.z = -Math.PI / 2;
-creature.add(snout);
-const jawGeo = new THREE.BoxGeometry(2.1, 0.6, 3.1);
-const jaw = new THREE.Mesh(jawGeo, darkMat);
-jaw.position.set(31, 4, 0);
-creature.add(jaw);
-// dark jaw line along the bottom of the head
-const jawLineGeo = new THREE.BoxGeometry(2.2, 0.2, 3.2);
-const jawLine = new THREE.Mesh(jawLineGeo, darkMat);
-jawLine.position.set(31, 3.7, 0);
-creature.add(jawLine);
-// barnacles along the jaw line
-for (let i = 0; i < 4; i++) {
-  const bn = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), darkMat);
-  bn.position.set(30.2 + i * 0.5, 3.7, (i % 2 === 0 ? 1.0 : -1.0));
-  creature.add(bn);
-}
-const nostrilGeo = new THREE.BoxGeometry(0.2, 0.45, 0.45);
-const nostrilL = new THREE.Mesh(nostrilGeo, darkMat);
-nostrilL.position.set(32.1, 5.5, 0.8);
-creature.add(nostrilL);
-const nostrilR = new THREE.Mesh(nostrilGeo, darkMat);
-nostrilR.position.set(32.1, 5.5, -0.8);
-creature.add(nostrilR);
-// one glowing eye set in a dark socket on the front face
-const socketGeo = new THREE.BoxGeometry(0.8, 2.8, 2.8);
-const socket = new THREE.Mesh(socketGeo, darkMat);
-socket.position.set(30.6, 7.4, 0);
-creature.add(socket);
-const eyeGeo = new THREE.TorusGeometry(1.0, 0.25, 12, 24);
-const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe93d });
-const eye = new THREE.Mesh(eyeGeo, eyeMat);
-eye.position.set(31.3, 7.4, 0);
-eye.rotation.y = Math.PI / 2;
-creature.add(eye);
-const pupilGeo = new THREE.SphereGeometry(0.45, 12, 12);
-const pupilMat = new THREE.MeshBasicMaterial({ color: 0x161616 });
-const pupil = new THREE.Mesh(pupilGeo, pupilMat);
-pupil.position.set(31.8, 7.4, 0);
-creature.add(pupil);
-const eyeLight = new THREE.PointLight(0xffdd44, 4.0, 18);
-eyeLight.position.set(32.4, 7.4, 0);
-creature.add(eyeLight);
-// small fin behind the head
-const headFinGeo = new THREE.BoxGeometry(0.6, 2.4, 2.4);
-const headFin = new THREE.Mesh(headFinGeo, skinMat);
-headFin.position.set(25.4, 6.4, 0);
-creature.add(headFin);
-
-// tail: long ridge of shrinking boxes running to the opposite end
-const tailMat = skinMat;
-const tail = new THREE.Mesh(new THREE.BoxGeometry(16, 2.6, 2.6), tailMat);
-tail.position.set(-23, 4.5, 0);
-creature.add(tail);
-const tail2 = new THREE.Mesh(new THREE.BoxGeometry(12, 2.0, 2.0), tailMat);
-tail2.position.set(-35, 6, 0);
-creature.add(tail2);
-const finGeo = new THREE.BoxGeometry(1.4, 6.0, 6.0);
-const fin = new THREE.Mesh(finGeo, tailMat);
-fin.position.set(-44, 7, 0);
-creature.add(fin);
-scene.add(creature);
-
-// Solid creature parts: world-space boxes refreshed once each rendered frame.
-const creatureParts = [head, brow, snout, jaw, jawLine, socket, eye, pupil, headFin, tail, tail2, fin];
-const creatureBoxes = creatureParts.map(() => new THREE.Box3());
-function updateCreatureBoxes() {
-  creature.updateMatrixWorld(true);
-  for (let i = 0; i < creatureParts.length; i++) creatureBoxes[i].setFromObject(creatureParts[i], true);
-}
+// creature: the voxel giant that carries the island (shell dome, head, flippers, tail)
+const giant = createGiant({ scene });
+const creature = giant.group;
+const creatureBoxes = giant.boxes;
 
 // red tilt vignette, drawn above the canvas but below the HUD
 const vignette = document.createElement('div');
@@ -739,23 +640,8 @@ function loop(now) {
   sea.update(t, dt, { seaLevel: tide.seaLevel, diving: tide.diving, underwater: camera.position.y < tide.seaLevel - 0.2 });
   frame++;
 
-  // creature animation
-  const nod = Math.sin(t * 0.4) * 0.15;
-  head.rotation.y = nod; snout.rotation.y = nod; brow.rotation.y = nod;
-  socket.rotation.y = nod; eye.rotation.y = Math.PI / 2 + nod; pupil.rotation.y = nod;
-  jaw.rotation.y = nod; jawLine.rotation.y = nod; nostrilL.rotation.y = nod; nostrilR.rotation.y = nod;
-  const swish = Math.sin(t * 0.5 + 1) * 0.2;
-  tail.rotation.y = swish; tail2.rotation.y = swish; fin.rotation.y = swish;
-  // blinking eye
-  const blink = Math.sin(t * 0.7) > 0.95;
-  eye.scale.y = blink ? 0.2 : 1;
-  // creature dives with the tide
-    const headLift = (world.seaLevel > -1.5) ? world.seaLevel - 5 : 0;
-  head.position.y = 8 + headLift; brow.position.y = 11.2 + headLift; snout.position.y = 6 + headLift;
-  jaw.position.y = 4 + headLift; jawLine.position.y = 3.7 + headLift; socket.position.y = 9.4 + headLift; eye.position.y = 9.4 + headLift;
-  pupil.position.y = 9.4 + headLift; eyeLight.position.y = 9.4 + headLift;
-  nostrilL.position.y = 7 + headLift; nostrilR.position.y = 7 + headLift;
-  tail.position.y = 4.5 + headLift * 0.6; tail2.position.y = 6 + headLift * 0.6; fin.position.y = 7 + headLift * 0.6;
+  // creature animation (breathing, blink, head-turn, paddle, dive lift)
+  giant.update(t, dt, { seaLevel: tide.seaLevel, mood: creatureMood.mood });
 
   if (gameState === STATE.PLAYING) {
     const td = tide.update(dt);
@@ -927,7 +813,6 @@ function loop(now) {
       updateScoreUI();
     }
 
-    updateCreatureBoxes();
     islandRoot.updateMatrixWorld(true);
     player.update(dt);
     player.setClickHintEnabled(gameState === STATE.PLAYING);
