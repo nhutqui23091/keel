@@ -154,47 +154,58 @@ const skinMat = new THREE.MeshStandardMaterial({ map: skinTex, color: 0xffffff, 
 const darkMat = new THREE.MeshStandardMaterial({ color: 0x163025, roughness: 0.95 });
 
 // cranium, brow ridge, snout, jaw: stacked voxel boxes
-const headGeo = new THREE.BoxGeometry(10, 8, 10);
+const headGeo = new THREE.BoxGeometry(5, 4, 5);
 const head = new THREE.Mesh(headGeo, skinMat);
-head.position.set(28, 8, 0);
+head.position.set(28, 6, 0);
 creature.add(head);
-const browGeo = new THREE.BoxGeometry(1.4, 2.0, 10.2);
+const browGeo = new THREE.BoxGeometry(0.7, 1.0, 5.1);
 const brow = new THREE.Mesh(browGeo, darkMat);
-brow.position.set(33.2, 11.2, 0);
+brow.position.set(30.6, 7.6, 0);
 creature.add(brow);
-const snoutGeo = new THREE.BoxGeometry(4, 3.4, 6);
+const snoutGeo = new THREE.BoxGeometry(2, 1.7, 3);
 const snout = new THREE.Mesh(snoutGeo, skinMat);
-snout.position.set(34, 6, 0);
+snout.position.set(31, 5, 0);
 creature.add(snout);
-const jawGeo = new THREE.BoxGeometry(4.2, 1.2, 6.2);
+const jawGeo = new THREE.BoxGeometry(2.1, 0.6, 3.1);
 const jaw = new THREE.Mesh(jawGeo, darkMat);
-jaw.position.set(34, 4, 0);
+jaw.position.set(31, 4, 0);
 creature.add(jaw);
-const nostrilGeo = new THREE.BoxGeometry(0.4, 0.9, 0.9);
+// barnacles along the jaw line
+for (let i = 0; i < 4; i++) {
+  const bn = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), darkMat);
+  bn.position.set(30.2 + i * 0.5, 3.7, (i % 2 === 0 ? 1.0 : -1.0));
+  creature.add(bn);
+}
+const nostrilGeo = new THREE.BoxGeometry(0.2, 0.45, 0.45);
 const nostrilL = new THREE.Mesh(nostrilGeo, darkMat);
-nostrilL.position.set(36.1, 7, 1.6);
+nostrilL.position.set(32.1, 5.5, 0.8);
 creature.add(nostrilL);
 const nostrilR = new THREE.Mesh(nostrilGeo, darkMat);
-nostrilR.position.set(36.1, 7, -1.6);
+nostrilR.position.set(32.1, 5.5, -0.8);
 creature.add(nostrilR);
-// one big glowing eye set in a dark socket on the front face
-const socketGeo = new THREE.BoxGeometry(1.6, 5.6, 5.6);
+// one glowing eye set in a dark socket on the front face
+const socketGeo = new THREE.BoxGeometry(0.8, 2.8, 2.8);
 const socket = new THREE.Mesh(socketGeo, darkMat);
-socket.position.set(33.2, 9.4, 0);
+socket.position.set(30.6, 7.4, 0);
 creature.add(socket);
-const eyeGeo = new THREE.BoxGeometry(1.2, 4.4, 4.4);
+const eyeGeo = new THREE.BoxGeometry(0.6, 2.2, 2.2);
 const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe93d });
 const eye = new THREE.Mesh(eyeGeo, eyeMat);
-eye.position.set(33.9, 9.4, 0);
+eye.position.set(31.3, 7.4, 0);
 creature.add(eye);
-const pupilGeo = new THREE.BoxGeometry(0.6, 1.8, 1.8);
+const pupilGeo = new THREE.BoxGeometry(0.3, 0.9, 0.9);
 const pupilMat = new THREE.MeshBasicMaterial({ color: 0x161616 });
 const pupil = new THREE.Mesh(pupilGeo, pupilMat);
-pupil.position.set(34.4, 9.4, 0);
+pupil.position.set(31.8, 7.4, 0);
 creature.add(pupil);
-const eyeLight = new THREE.PointLight(0xffdd44, 6.0, 32);
-eyeLight.position.set(35, 9.4, 0);
+const eyeLight = new THREE.PointLight(0xffdd44, 4.0, 18);
+eyeLight.position.set(32.4, 7.4, 0);
 creature.add(eyeLight);
+// small fin behind the head
+const headFinGeo = new THREE.BoxGeometry(0.6, 2.4, 2.4);
+const headFin = new THREE.Mesh(headFinGeo, skinMat);
+headFin.position.set(25.4, 6.4, 0);
+creature.add(headFin);
 
 // tail: long ridge of shrinking boxes running to the opposite end
 const tailMat = skinMat;
@@ -382,14 +393,14 @@ if (shotParam) {
     world.blocks.set(`5,${gh + 7},0`, BLOCK.BRASS);
     world.blocks.set(`4,${gh + 8},0`, BLOCK.LANTERN);
     mesher.buildAll();
-    forceTilt(21);
+    forceTilt(27);
     world.rev = (world.rev || 0) + 1;
   }
   if (shotParam === '1') {
     screens.hide();
     
-    placeCrateAt(16, 22);
-    placeCrateAt(24, 12);
+    placeCrateAt(26, 10);
+    placeCrateAt(24, 14);
     player.showGhost('+2.8\u00b0', '#e74c3c');
     camera.position.set(48, 4, 32);
     camera.lookAt(8, 8, 0);
@@ -398,7 +409,7 @@ if (shotParam) {
   }
   if (shotParam === '2') {
     screens.hide();
-    forceTilt(26);
+    forceTilt(40);
     vignette.style.opacity = '0.85';
     camera.position.set(52, 34, 26);
     camera.lookAt(-2, 4, 0);
@@ -655,6 +666,7 @@ function loop(now) {
 
     const pLocal = player.position.clone();
     const { tiltDeg } = updateTilt(world, islandRoot, dt, { playerLocal: pLocal, driftX: td.driftX, driftZ: td.driftZ });
+    if (shotParam) window.__tiltDeg = tiltDeg;
     if (tiltDeg > maxTilt) maxTilt = tiltDeg;
     if (tutorialStep === 2 && tiltDeg > 5) tutorialStep = 3;
 
@@ -698,7 +710,10 @@ function loop(now) {
     // the creature sings now and then
     if (gameState === STATE.PLAYING && t - lastSong > 26) { lastSong = t; audio.song(); }
 
-    hud.update({ tiltDeg, dives: td.dives, seaLevel: td.seaLevel, height: maxHeight(), targetHeight: td.seaLevel + 24, diveCountdown: td.nextDiveTime - td.elapsed, nextDiveInterval: td.nextDiveInterval, score, best });
+    if (shotParam === '1') { best = 1131; }
+    const hudDives = (shotParam === '1') ? 2 : td.dives;
+    const hudCountdown = (shotParam === '1') ? 45 : (td.nextDiveTime - td.elapsed);
+    hud.update({ tiltDeg, dives: hudDives, seaLevel: td.seaLevel, height: maxHeight(), targetHeight: td.seaLevel + 24, diveCountdown: hudCountdown, nextDiveInterval: td.nextDiveInterval, score, best });
 
     scoreTimer += dt;
     if (scoreTimer >= 1) {
