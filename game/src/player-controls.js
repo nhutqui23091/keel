@@ -4,7 +4,7 @@
 // player around.
 import * as THREE from '../vendor/three.module.min.js';
 import { BLOCK, BLOCKS, isSolid, hardnessOf, colorsOf } from './block-types.js';
-import { markDirty, steadyTiltDeg } from './keel-balance.js';
+import { markDirty, placementTiltDelta } from './keel-balance.js';
 
 const HOTBAR_BLOCKS = [BLOCK.BASALT, BLOCK.STONE, BLOCK.DRIFTWOOD, BLOCK.MOSS, BLOCK.SAND, BLOCK.BRASS, BLOCK.LANTERN, BLOCK.CORAL, BLOCK.FLOAT_MOSS];
 
@@ -22,13 +22,17 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   let yaw = 0, pitch = 0;
   const position = new THREE.Vector3(0, 12, 0); // local space
   const velocity = new THREE.Vector3(); // local space
+  const prevPosition = position.clone();
+  let eyeYOffset = 0;
   function spawnAt(x, y, z, yawVal) {
     position.set(x, y, z);
+    prevPosition.copy(position);
     velocity.set(0, 0, 0);
     yaw = yawVal || 0;
     pitch = 0;
     onGround = true;
     accumulator = 0;
+    eyeYOffset = 0;
   }
   let onGround = true;
   let inWater = false;
@@ -440,9 +444,11 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     const edge = (world.radius || 28) - 6;
     const h = (world.heights && world.heights.get(`${edge},0`)) || 10;
     position.set(edge, h + 2, 0);
+    prevPosition.copy(position);
     yaw = Math.PI / 2;
     velocity.set(0, 0, 0);
     onGround = true;
+    eyeYOffset = 0;
     for (let i = 0; i < HOTBAR_BLOCKS.length; i++) inventory[i] = Math.floor(inventory[i] * 0.8);
     updateHotbar();
   }
@@ -450,6 +456,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   let accumulator = 0;
 
   function step(dt) {
+    prevPosition.copy(position);
     const seaLevel = getSeaLevel();
     const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
@@ -508,8 +515,8 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
           raisedMoved[axis] += delta;
           if (!collides(raisedMoved)) {
             position.copy(raisedMoved);
-            // smooth lift: give small upward velocity
-            velocity.y = Math.max(velocity.y, 2.5);
+            // Ease the eye up over ~0.12s instead of snapping a whole block.
+            eyeYOffset = Math.max(-1.5, eyeYOffset - 1);
             return true;
           }
         }
@@ -542,18 +549,11 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     const seaLevelNow = getSeaLevel();
     if (position.y < seaLevelNow - 6 && horiz > radius + 6) respawn();
     if (position.y < -40) respawn();
+  }
 
-    // camera placement (world space)
-    const worldPos = islandRoot.localToWorld(position.clone());
-    camera.position.copy(worldPos).add(new THREE.Vector3(0, 0.7, 0).applyQuaternion(islandRoot.quaternion));
-    // Actually camera offset in world up; simpler:
-    camera.position.copy(worldPos);
-    camera.position.y += 0.7;
-    camera.rotation.order = 'YXZ';
-    camera.rotation.y = yaw;
-    camera.rotation.x = pitch;
-
-    // raycast + outline
+  // Raycast, outline and ghost preview run once per rendered frame, not per
+  // 120 Hz physics step. Mining progress is advanced with the frame delta.
+  function updateInteraction(dt) {
     const hit = raycast();
     if (hit) {
       outline.visible = true;
@@ -592,19 +592,31 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     if (!ghostLocked) {
       const id = HOTBAR_BLOCKS[selectedSlot];
       if (inventory[selectedSlot] > 0 && hit && id) {
-      const px = hit.x + hit.normal.x;
-      const py = hit.y + hit.normal.y;
-      const pz = hit.z + hit.normal.z;
-      const cur = steadyTiltDeg(world, { playerLocal: position.clone(), driftX: 0, driftZ: 0 });
-      const proj = steadyTiltDeg(world, { playerLocal: position.clone(), driftX: 0, driftZ: 0 }, [{ x: px, y: py, z: pz, type: id }]);
-      const delta = proj - cur;
-      ghost.style.display = 'block';
-      ghost.textContent = `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}°`;
-      ghost.style.color = delta < 0 ? '#2ecc71' : '#e74c3c';
-    } else {
-      ghost.style.display = 'none';
+        const px = hit.x + hit.normal.x;
+        const py = hit.y + hit.normal.y;
+        const pz = hit.z + hit.normal.z;
+        const delta = placementTiltDelta(world, { playerLocal: position, driftX: 0, driftZ: 0 }, { x: px, y: py, z: pz, type: id });
+        ghost.style.display = 'block';
+        ghost.textContent = `${delta >= 0 ? '+' : ''}${delta.toFixed(1)}°`;
+        ghost.style.color = delta < 0 ? '#2ecc71' : '#e74c3c';
+      } else {
+        ghost.style.display = 'none';
+      }
     }
-    }
+  }
+
+  const cameraLocal = new THREE.Vector3();
+  function updateCamera(dt, alpha) {
+    eyeYOffset += (0 - eyeYOffset) * (1 - Math.exp(-dt / 0.04));
+    if (Math.abs(eyeYOffset) < 0.001) eyeYOffset = 0;
+    cameraLocal.copy(prevPosition).lerp(position, alpha);
+    islandRoot.updateMatrixWorld(true);
+    const worldPos = islandRoot.localToWorld(cameraLocal.clone());
+    camera.position.copy(worldPos);
+    camera.position.y += 0.7 + eyeYOffset;
+    camera.rotation.order = 'YXZ';
+    camera.rotation.y = yaw;
+    camera.rotation.x = pitch;
   }
 
   function update(dt) {
@@ -617,6 +629,10 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       steps++;
     }
     if (accumulator > 0.1) accumulator = 0;
+    if (steps === 0) prevPosition.copy(position);
+    const alpha = steps ? Math.min(1, accumulator / FIXED_DT) : 1;
+    updateCamera(dt, alpha);
+    updateInteraction(dt);
     updateMineRing();
     updateParticles(dt);
   }

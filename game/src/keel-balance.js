@@ -13,34 +13,61 @@ let capsizeTimer = 0;
 let debugTiltX = 0, debugTiltZ = 0;
 let tiltSensitivity = 1;
 
-let cachedWorld = null;
-let cachedWX = 0, cachedWZ = 0, cachedW = 0;
-let dirty = true;
+// World mass, moment and maximum height are kept as running totals. Every block
+// mutation updates them in O(1); only removing the current top row falls back to
+// one scan so a deleted peak does not leave a stale height behind.
+export function initWorldTotals(world) {
+  if (!world) return;
+  let mass = 0, mx = 0, mz = 0, maxH = 0;
+  for (const [k, type] of world.blocks) {
+    if (!isSolid(type)) continue;
+    const [x, y, z] = k.split(',').map(Number);
+    const w = weightOf(type);
+    mass += w; mx += x * w; mz += z * w;
+    if (y + 1 > maxH) maxH = y + 1;
+  }
+  world.mass = mass;
+  world.momentX = mx;
+  world.momentZ = mz;
+  world.maxHeight = maxH;
+  world._dirty = false;
+}
+
+function recomputeMaxHeight(world) {
+  let m = 0;
+  for (const k of world.blocks.keys()) {
+    const y = +k.split(',')[1];
+    if (y + 1 > m) m = y + 1;
+  }
+  world.maxHeight = m;
+}
+
+export function updateWorldTotals(world, x, y, z, oldType, newType) {
+  if (!world) return;
+  if (typeof world.mass !== 'number') { initWorldTotals(world); return; }
+  const oldW = (oldType != null) ? (isSolid(oldType) ? weightOf(oldType) : 0) : 0;
+  const newW = (newType != null) ? (isSolid(newType) ? weightOf(newType) : 0) : 0;
+  const dw = newW - oldW;
+  if (dw !== 0) {
+    world.mass += dw;
+    world.momentX += x * dw;
+    world.momentZ += z * dw;
+  }
+  if (newW !== 0 && y + 1 > world.maxHeight) world.maxHeight = y + 1;
+  else if (newW === 0 && oldW !== 0 && y + 1 >= world.maxHeight) recomputeMaxHeight(world);
+}
 
 export function markDirty(world, key, newType, oldType) {
-  if (key && world && cachedWorld === world && !dirty) {
-    const wOld = (oldType != null) ? weightOf(oldType) : 0;
-    const wNew = (newType != null) ? (isSolid(newType) ? weightOf(newType) : 0) : 0;
-    // parse coords
-    const parts = key.split(',');
-    const x = +parts[0], z = +parts[2];
-    cachedWX += x * (wNew - wOld);
-    cachedWZ += z * (wNew - wOld);
-    cachedW += (wNew - wOld);
-    if (world) world._dirty = false;
-    return;
-  }
-  dirty = true;
-  if (world) world._dirty = true;
-  cachedWorld = null;
+  if (!key || !world) return;
+  const parts = key.split(',');
+  updateWorldTotals(world, +parts[0], +parts[1], +parts[2], oldType, newType);
 }
 
 export function computeCenterOfMass(world) {
-  if (world && world._dirty) dirty = true;
-  if (!dirty && cachedWorld === world) {
-    return { x: cachedW ? cachedWX / cachedW : 0, z: cachedW ? cachedWZ / cachedW : 0, weight: cachedW };
+  if (world && typeof world.mass === 'number') {
+    return { x: world.mass ? world.momentX / world.mass : 0, z: world.mass ? world.momentZ / world.mass : 0, weight: world.mass };
   }
-  // full recompute
+  // fallback for a world built before totals were initialised
   let wx = 0, wz = 0, wsum = 0;
   for (const [k, type] of world.blocks) {
     if (!isSolid(type)) continue;
@@ -48,26 +75,17 @@ export function computeCenterOfMass(world) {
     const w = weightOf(type);
     wx += x * w; wz += z * w; wsum += w;
   }
-  cachedWX = wx; cachedWZ = wz; cachedW = wsum;
-  cachedWorld = world;
-  dirty = false;
-  if (world) world._dirty = false;
   return { x: wsum ? wx / wsum : 0, z: wsum ? wz / wsum : 0, weight: wsum };
 }
 
 export function resetKeel() {
   tiltX = 0; tiltZ = 0; velX = 0; velZ = 0; capsizeTimer = 0;
   debugTiltX = 0; debugTiltZ = 0;
-  cachedWorld = null; cachedWX = 0; cachedWZ = 0; cachedW = 0; dirty = true;
-}
-
-function worldMoment(world) {
-  const com = computeCenterOfMass(world);
-  return { x: com.x * com.weight, z: com.z * com.weight, weight: com.weight };
 }
 
 function deltaMoment(world, opts, extras) {
-  const m = worldMoment(world);
+  const com = computeCenterOfMass(world);
+  const m = { x: com.x * com.weight, z: com.z * com.weight, weight: com.weight };
   const baseWX = (world && world.baseWX) || 0;
   const baseWZ = (world && world.baseWZ) || 0;
   let dx = m.x - baseWX;
@@ -84,13 +102,24 @@ function deltaMoment(world, opts, extras) {
   return { x: dx, z: dz };
 }
 
-export function steadyTiltDeg(world, opts, extras) {
-  const dm = deltaMoment(world, opts || {}, extras || []);
+function steadyFromMoment(dm, opts) {
   const driftX = (opts && opts.driftX) || 0;
   const driftZ = (opts && opts.driftZ) || 0;
   const targetX = Math.atan2(dm.z, K) * tiltSensitivity + driftX + debugTiltX;
   const targetZ = -Math.atan2(dm.x, K) * tiltSensitivity + driftZ + debugTiltZ;
   return Math.max(Math.abs(targetX), Math.abs(targetZ)) * 180 / Math.PI;
+}
+
+export function steadyTiltDeg(world, opts, extras) {
+  return steadyFromMoment(deltaMoment(world, opts || {}, extras || []), opts);
+}
+
+// Delta for placing one extra block, without scanning the world twice.
+export function placementTiltDelta(world, opts, block) {
+  const dm = deltaMoment(world, opts || {}, []);
+  const w = weightOf(block.type);
+  const projected = { x: dm.x + block.x * w, z: dm.z + block.z * w };
+  return steadyFromMoment(projected, opts) - steadyFromMoment(dm, opts);
 }
 
 export function applyKeelTilt(world, islandGroup, dt, opts) {

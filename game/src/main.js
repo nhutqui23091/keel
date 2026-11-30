@@ -4,7 +4,7 @@ import { BLOCK, colorsOf, isSolid } from './block-types.js';
 import { generateIsland } from './world-gen.js';
 import { createChunkMesher } from './chunk-mesher.js';
 import { createPlayerControls } from './player-controls.js';
-import { updateTilt, checkCapsize, shedLooseBlock, resetKeel, forceTilt, setTiltSensitivity } from './keel-balance.js';
+import { updateTilt, checkCapsize, shedLooseBlock, resetKeel, forceTilt, setTiltSensitivity, initWorldTotals, markDirty } from './keel-balance.js';
 import { createDiveTide } from './dive-tide.js';
 import { createHud } from './hud.js';
 import { createAudio } from './audio-synth.js';
@@ -266,7 +266,7 @@ let best = +localStorage.getItem('keel_best_' + currentDifficulty) || 0;
 let earlyLight = false;
 let scoreTimer = 0;
 let lastSeaFloor = Math.floor(world.seaLevel);
-const initialHeight = (function () { let m = 0; for (const k of world.blocks.keys()) { const y = +k.split(',')[1]; if (y + 1 > m) m = y + 1; } return m; })();
+const initialHeight = world.maxHeight;
 let maxTilt = 0;
 let maxH = initialHeight;
 let tutorialStep = 0;
@@ -331,6 +331,7 @@ function placeCrateAt(x, z) {
   if (isSolid(world.blocks.get(`${x},${y},${z}`))) return false;
   world.blocks.set(`${x},${y},${z}`, BLOCK.CRATE);
   world.rev = (world.rev || 0) + 1;
+  markDirty(world, `${x},${y},${z}`, BLOCK.CRATE, 0);
   if (mesher && mesher.rebuildAt) mesher.rebuildAt(x, y, z);
   const glow = new THREE.Mesh(
     new THREE.BoxGeometry(1.2, 1.2, 1.2),
@@ -432,6 +433,7 @@ if (shotParam) {
     world.blocks.set(`4,${gh + 8},0`, BLOCK.LANTERN);
     mesher.buildAll();
     world.rev = (world.rev || 0) + 1;
+    initWorldTotals(world);
   }
   if (shotParam === '1') {
     screens.hide();
@@ -510,6 +512,7 @@ if (shotParam) {
     scene.add(debris);
     mesher.buildAll();
     world.rev = (world.rev || 0) + 1;
+    initWorldTotals(world);
     camera.position.set(46, 18, 34);
     camera.lookAt(0, 6, 0);
     vignette.style.opacity = '0.85';
@@ -667,18 +670,9 @@ window.addEventListener('click', () => {
   }
 });
 
-// Cached maximum height: rescanned only after a block edit bumps world.rev (the HUD asks every frame).
-let heightRev = -1;
-let heightValue = 0;
+// Running total maintained by block edits, so the HUD costs O(1) per frame.
 function maxHeight() {
-  const rev = world.rev || 0;
-  if (rev !== heightRev) {
-    heightRev = rev;
-    let m = 0;
-    for (const k of world.blocks.keys()) { const y = +k.split(',')[1]; if (y + 1 > m) m = y + 1; }
-    heightValue = m;
-  }
-  return heightValue;
+  return world.maxHeight || 0;
 }
 
 function loop(now) {
