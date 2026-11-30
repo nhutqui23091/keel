@@ -10,7 +10,7 @@
 // then world/, the leviathan, the player, the rest of the ui, core/ and last
 // core/shot-scenes.js, which only ever drives those systems from outside.
 import * as THREE from '../vendor/three.module.min.js';
-import { updateTilt, checkCapsize, shedLooseBlock, setTiltSensitivity, initWorldTotals, markDirty, computeCenterOfMass, getTilt } from './balance/keel-balance.js';
+import { updateTilt, checkCapsize, shedLooseBlock, setTiltSensitivity, initWorldTotals, markDirty, computeCenterOfMass, loadSummary, getTilt } from './balance/keel-balance.js';
 import { createDiveTide } from './balance/dive-tide.js';
 import { createCreatureMood } from './creature/creature-mood.js';
 import { LEGS, legName } from './campaign/voyage-route.js';
@@ -89,6 +89,80 @@ const audio = createAudio();
 const screens = createScreens();
 const titleScreen = createTitleScreen();
 const weightView = createWeightView(hud.root);
+
+// ---- weight view overlay: the keel-to-COM arrow, its lever label, and the
+// tonnage chips on the three heaviest columns. Every number here is read off the
+// same totals the solver tilts on; nothing is typed in.
+const weightArrow = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 2, 0), 8, 0xff5a5f, 2.6, 1.5);
+weightArrow.visible = false;
+islandRoot.add(weightArrow);
+const weightLabel = document.createElement('div');
+weightLabel.style.cssText = 'position:fixed;left:0;top:0;transform:translate(-50%,-50%);display:none;pointer-events:none;z-index:9;font:900 13px/1 var(--font);color:#0b0f14;background:#FFB347;padding:5px 9px;border-radius:5px;letter-spacing:.04em;font-variant-numeric:tabular-nums;';
+document.body.appendChild(weightLabel);
+const weightChips = [0, 1, 2].map(() => {
+  const el = document.createElement('div');
+  el.style.cssText = 'position:fixed;left:0;top:0;transform:translate(-50%,-50%);display:none;pointer-events:none;z-index:9;font:900 12px/1 var(--font);color:#0b0f14;background:#F2F5F8;padding:5px 8px;border-radius:4px;letter-spacing:.04em;font-variant-numeric:tabular-nums;box-shadow:0 2px 8px rgba(0,0,0,0.45);';
+  document.body.appendChild(el);
+  return el;
+});
+let weightInfoCache = null;
+
+function weightInfo() {
+  const load = loadSummary(world);
+  let tmax = 1;
+  const cols = new Map();
+  for (const [k, type] of world.blocks) {
+    if (!isSolid(type)) continue;
+    const [x, y, z] = k.split(',').map(Number);
+    const w = weightOf(type);
+    const t = w * Math.hypot(x + 0.5, z + 0.5);
+    if (t > tmax) tmax = t;
+    const key = `${x},${z}`;
+    const c = cols.get(key);
+    if (c) { c.w += w; if (y > c.y) c.y = y; } else cols.set(key, { x, z, y, w });
+  }
+  const top = [...cols.values()].sort((a, b) => b.w - a.w).slice(0, 3);
+  return { tmax, load, top };
+}
+
+const projVec = new THREE.Vector3();
+function placeAtScreen(el, x, y, z) {
+  projVec.set(x, y, z);
+  islandRoot.localToWorld(projVec);
+  projVec.project(camera);
+  const onScreen = projVec.z < 1 && Math.abs(projVec.x) < 1.05 && Math.abs(projVec.y) < 1.05;
+  el.style.display = onScreen ? 'block' : 'none';
+  el.style.left = ((projVec.x * 0.5 + 0.5) * window.innerWidth).toFixed(0) + 'px';
+  el.style.top = ((-projVec.y * 0.5 + 0.5) * window.innerHeight).toFixed(0) + 'px';
+}
+
+function updateWeightOverlay() {
+  if (weightView.on && !weightInfoCache) weightInfoCache = weightInfo();
+  const on = weightView.on && weightInfoCache;
+  weightArrow.visible = !!on;
+  weightLabel.style.display = on ? 'block' : 'none';
+  if (!on) {
+    for (const el of weightChips) el.style.display = 'none';
+    return;
+  }
+  const info = weightInfoCache;
+  // the arrow runs from the keel out to the centre of the load added this run,
+  // and its length is that lever arm in metres - the same number the card quotes
+  const len = Math.max(1, info.load.leverArm);
+  const dir = new THREE.Vector3(info.load.loadX, 0, info.load.loadZ);
+  if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+  // float the annotation above the deck so the arrow is never buried in blocks
+  weightArrow.position.set(0, 20, 0);
+  weightArrow.setDirection(dir.clone().normalize());
+  weightArrow.setLength(len, Math.max(2, len * 0.2), Math.max(1.2, len * 0.1));
+  weightLabel.textContent = `LEVER ${len.toFixed(0)} m`;
+  placeAtScreen(weightLabel, info.load.loadX, 20, info.load.loadZ);
+  info.top.forEach((c, i) => {
+    weightChips[i].textContent = `${Math.round(c.w).toLocaleString('en-US')} t`;
+    placeAtScreen(weightChips[i], c.x + 0.5, c.y + 2.2, c.z + 0.5);
+  });
+  for (let i = info.top.length; i < 3; i++) weightChips[i].style.display = 'none';
+}
 const worldLabels = createWorldLabels({ camera, islandRoot });
 const creatureMood = createCreatureMood();
 const buildOrders = createBuildOrders(0);
@@ -357,9 +431,14 @@ let lastSong = 0;
 // run history, recorded from the live systems and replayed on the capsize card
 const tiltTrace = [];
 const diveTrace = [];
+let traceClock = 0;
 let tipTraceIndex = -1;
 let portMass = 0;
 let starMass = 0;
+let peakLoad = null;
+let peakLoadDive = false;
+let simFrozen = false;
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
 let diveOver18 = false;
 
 renderTitle();
@@ -375,6 +454,13 @@ const shotCtx = {
   play: () => startGame(),
   showTitle: () => { gameState = STATE.TITLE; renderTitle(); },
   setCamera: (pos, look, fov) => { cameraLock = { pos, look, fov }; },
+  weightInfo,
+  // freeze the sim for a still, but push one HUD frame first so the panels show
+  // the frozen state rather than the zeroes they held before the scene staged it
+  freeze: () => {
+    stepGameplay(0.008);
+    simFrozen = true;
+  },
   sim: {
     tick: (dt, opts) => stepGameplay(dt, opts),
     place: (x, y, z, slot) => player.placeBlockAt(x, y, z, slot),
@@ -405,28 +491,32 @@ function winGame() {
 }
 
 function showCapsizePanel(seconds) {
-  const port = Math.round(portMass);
-  const star = Math.round(starMass);
-  const com = computeCenterOfMass(world);
-  const lever = Math.max(1, Math.hypot(com.x, com.z));
+  const pk = peakLoad || loadSummary(world);
+  const heavySide = pk.side === 'PORT' ? 'Port' : 'Starboard';
+  const lightSide = pk.side === 'PORT' ? 'starboard' : 'port';
+  const heavyLoad = pk.side === 'PORT' ? pk.port : pk.star;
+  const heavyLever = Math.max(1, pk.side === 'PORT' ? pk.portLever : pk.starLever);
+  const lever = Math.max(1, pk.leverArm);
   const roll = tiltTrace.slice(-120);
+  // markers were recorded against the full trace, so shift them onto the window
+  const rollOffset = tiltTrace.length - roll.length;
   capsizeReport.show({
     maxTilt,
     seed,
     difficulty: DIFFICULTIES[currentDifficulty].name.toUpperCase(),
-    why: `${port} t to port against ${star} t to starboard, centre of mass ${lever.toFixed(0)} m off the keel, ${diveOver18 ? 'during a dive' : 'on the swell'}.`,
+    why: `${heavySide} out-levered ${lightSide} by ${fmt(pk.netLever)} t\u00b7m: ${fmt(heavyLoad)} t of new load ${heavyLever.toFixed(0)} m off the keel, ${(peakLoadDive || diveOver18) ? 'during a dive' : 'on the swell'}.`,
     fix: floatMossCount() > 0
-      ? 'Float-moss held the low rail: shed the basalt before the next dive and the moss keeps the list under 20°.'
-      : 'Shed basalt from the low rim before a dive: 5 t on the rail is 18 m of leverage against the keel.',
+      ? `Float-moss held the low rail: shed the basalt before the next dive and the moss keeps the list under 20\u00b0.`
+      : `Shed basalt from the low rim before a dive: ${fmt(weightOf(BLOCK.BASALT))} t out at ${heavyLever.toFixed(0)} m is ${fmt(weightOf(BLOCK.BASALT) * heavyLever)} t\u00b7m against the keel.`,
     roll,
-    dives: diveTrace.filter(i => i < roll.length),
-    tipIndex: tipTraceIndex >= 0 ? Math.min(tipTraceIndex, roll.length - 1) : -1,
+    dives: diveTrace.map(i => i - rollOffset).filter(i => i >= 0 && i < roll.length),
+    tipIndex: tipTraceIndex >= 0 ? Math.max(0, Math.min(tipTraceIndex - rollOffset, roll.length - 1)) : -1,
     scores: [
-      { label: 'HEIGHT', value: '+' + runStats.height },
-      { label: 'BALANCE', value: '+' + runStats.balance },
-      { label: 'BUILD', value: '+' + runStats.build },
-      { label: 'CRATES', value: '+' + runStats.crates },
-      { label: 'TIME', value: '+' + runStats.time },
+      { label: 'HEIGHT', value: '+' + fmt(runStats.height) },
+      { label: 'BALANCE', value: '+' + fmt(runStats.balance) },
+      { label: 'BUILD', value: '+' + fmt(runStats.build) },
+      { label: 'CRATES', value: '+' + fmt(runStats.crates) },
+      { label: 'TIME', value: '+' + fmt(runStats.time) },
       { label: 'TOTAL', value: Math.round(score).toLocaleString('en-US'), total: true },
     ],
     stars: Math.min(3, 1 + Math.floor(score / 700)),
@@ -474,6 +564,7 @@ function runCapsize(dt) {
 // mood, the build orders and the score. The render loop and every shot scene
 // call this, so a screenshot can only show what this function computed.
 function stepGameplay(dt, opts) {
+  if (simFrozen) return;
   const ui = !opts || opts.ui !== false;
   if (gameState === 'capsizing') { runCapsize(dt); return; }
 
@@ -512,9 +603,21 @@ function stepGameplay(dt, opts) {
 
   const pLocal = player.position.clone();
   const { tiltDeg } = updateTilt(world, islandRoot, dt, { playerLocal: pLocal, driftX: td.driftX, driftZ: td.driftZ });
-  tiltTrace.push(tiltDeg);
-  if (tiltTrace.length > 140) tiltTrace.shift();
-  if (tiltDeg > maxTilt) maxTilt = tiltDeg;
+  // the chart wants the shape of the whole run, not the last two seconds: sample
+  // four times a second and always keep the live frame as the last sample
+  traceClock += dt;
+  if (traceClock >= 0.25) {
+    traceClock = 0;
+    tiltTrace.push(tiltDeg);
+    if (tiltTrace.length > 140) tiltTrace.shift();
+  }
+  if (tiltDeg > maxTilt) {
+    maxTilt = tiltDeg;
+    // snapshot the load at the worst angle, so the card quotes the same numbers
+    // the solver was tilting on when the roll peaked
+    peakLoad = loadSummary(world);
+    peakLoadDive = td.diving;
+  }
 
   if (tiltDeg > 15 && Math.random() < 0.02) audio.creak();
   if (tiltDeg > 18) {
@@ -595,14 +698,11 @@ function stepGameplay(dt, opts) {
   massTimer += dt;
   if (massTimer >= 0.5) {
     massTimer = 0;
-    let p = 0, s = 0;
-    for (const [k, t] of world.blocks) {
-      if (!isSolid(t)) continue;
-      const x = +k.split(',')[0];
-      const w = weightOf(t);
-      if (x < 0) p += w; else s += w;
-    }
-    portMass = p; starMass = s;
+    // the load added since launch, the same quantity the solver tilts on -
+    // never the island's raw mass, which barely moves when a few blocks go on
+    const ls = loadSummary(world);
+    portMass = ls.port;
+    starMass = ls.star;
   }
   const comNow = computeCenterOfMass(world);
   const tiltNow = getTilt();
@@ -618,7 +718,7 @@ function stepGameplay(dt, opts) {
       hint: 'WEIGHT LEANS THE GIANT \u2014 KEEP THE DOT INSIDE THE RING \u00b7 TAB WEIGHT VIEW',
     });
     shipwright.update({ brass: brassWallet, visible: shipwright.open });
-    if (weightView.on) weightView.sync(mesher, { tiltX: tiltNow.tiltX, tiltZ: tiltNow.tiltZ, comX: comNow.x, comZ: comNow.z });
+    if (weightView.on) weightView.sync(mesher, weightInfoCache || { tmax: 1, load: loadSummary(world) });
 
     if (moodRes.mood !== lastBubbleMood) {
       lastBubbleMood = moodRes.mood;
@@ -704,6 +804,7 @@ function loop(now) {
   ring.position.set(0, targetH, 0);
   sky.update(dt, t, camera);
   hud.banner.update(dt);
+  if (weightView.on && massTimer === 0) weightInfoCache = weightInfo();
 
   if (gameState === STATE.TITLE && !cameraLock) {
     camera.position.set(Math.cos(t * 0.22) * 62, 28, Math.sin(t * 0.22) * 62);
@@ -720,6 +821,7 @@ function loop(now) {
     camera.rotation.z = 0;
   }
 
+  updateWeightOverlay();
   renderer.render(scene, camera);
 
   if (shotParam && !window.__shotReady && !window.__shotTimer) {
@@ -796,7 +898,7 @@ window.addEventListener('keydown', (e) => {
     if (gameState === STATE.PLAYING) {
       const tv = getTilt();
       const c = computeCenterOfMass(world);
-      weightView.set(true, mesher, { tiltX: tv.tiltX, tiltZ: tv.tiltZ, comX: c.x, comZ: c.z });
+      weightView.set(true, mesher, weightInfo());
     }
   }
 });

@@ -18,6 +18,12 @@ let tiltSensitivity = 1;
 // one scan so a deleted peak does not leave a stale height behind.
 export function initWorldTotals(world) {
   if (!world) return;
+  // The load added since launch is what the solver tilts on: deltaMoment is the
+  // island's moment minus the baseline it was generated with, so these totals
+  // start at zero and every block edit moves them in O(1).
+  world.loadPort = 0; world.loadStar = 0;
+  world.leverPort = 0; world.leverStar = 0;
+  world.loadMX = 0; world.loadMZ = 0;
   let mass = 0, mx = 0, mz = 0, maxH = 0;
   for (const [k, type] of world.blocks) {
     if (!isSolid(type)) continue;
@@ -52,6 +58,10 @@ export function updateWorldTotals(world, x, y, z, oldType, newType) {
     world.mass += dw;
     world.momentX += x * dw;
     world.momentZ += z * dw;
+    if (x < 0) { world.loadPort += dw; world.leverPort += x * dw; }
+    else { world.loadStar += dw; world.leverStar += x * dw; }
+    world.loadMX += x * dw;
+    world.loadMZ += z * dw;
   }
   if (newW !== 0 && y + 1 > world.maxHeight) world.maxHeight = y + 1;
   else if (newW === 0 && oldW !== 0 && y + 1 >= world.maxHeight) recomputeMaxHeight(world);
@@ -61,6 +71,37 @@ export function markDirty(world, key, newType, oldType) {
   if (!key || !world) return;
   const parts = key.split(',');
   updateWorldTotals(world, +parts[0], +parts[1], +parts[2], oldType, newType);
+}
+
+// What a reader is shown: the load added since launch per side, the lever arm
+// each load carries, and the net out-lever the solver is actually tilting on.
+// All four come from the same totals deltaMoment uses, so the HUD, the capsize
+// card and the weight view can never disagree with the roll.
+export function loadSummary(world) {
+  const baseWX = (world && world.baseWX) || 0;
+  const baseWZ = (world && world.baseWZ) || 0;
+  const com = computeCenterOfMass(world);
+  const dx = com.x * com.weight - baseWX;
+  const dz = com.z * com.weight - baseWZ;
+  const port = (world && world.loadPort) || 0;
+  const star = (world && world.loadStar) || 0;
+  const portLever = port ? -(world.leverPort || 0) / port : 0;
+  const starLever = star ? (world.leverStar || 0) / star : 0;
+  // the added load's own centre, in metres off the keel: this is the lever the
+  // card, the arrow and the roll chart are all talking about
+  const totalLoad = Math.abs(port) + Math.abs(star);
+  const loadMX = (world && world.loadMX) || 0;
+  const loadMZ = (world && world.loadMZ) || 0;
+  const loadLever = totalLoad > 0.5 ? Math.hypot(loadMX, loadMZ) / totalLoad : Math.hypot(com.x, com.z);
+  return {
+    port, star, portLever, starLever,
+    netLever: Math.abs(dx),
+    leverArm: loadLever,
+    loadX: totalLoad > 0 ? loadMX / totalLoad : com.x,
+    loadZ: totalLoad > 0 ? loadMZ / totalLoad : com.z,
+    side: dx < 0 ? 'PORT' : 'STBD',
+    comX: com.x, comZ: com.z, mass: com.weight,
+  };
 }
 
 export function computeCenterOfMass(world) {

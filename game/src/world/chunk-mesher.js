@@ -1,6 +1,6 @@
 // Mesher: face-culled, merged BufferGeometry per 16x16 chunk, canvas-drawn texture atlas.
 import * as THREE from '../../vendor/three.module.min.js';
-import { BLOCK, BLOCKS, isSolid } from './block-types.js';
+import { BLOCK, BLOCKS, isSolid, weightOf } from './block-types.js';
 import { buildBlockAtlas, TILES } from './block-textures.js';
 
 const CHUNK = 16;
@@ -30,34 +30,35 @@ export function createChunkMesher(world) {
     map: tex, emissiveMap: emTex, emissive: 0xffffff, emissiveIntensity: 1.15,
     roughness: 0.85, metalness: 0.05, vertexColors: true,
   });
-  // flat material used by WEIGHT VIEW so the tint is not muddied by the atlas
-  const weightMat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.85, metalness: 0.0, emissive: 0x1a1016, emissiveIntensity: 0.5 });
+  // WEIGHT VIEW is a data view: no atlas, so the torque tint reads as pure hue
+  const weightMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
 
   const chunks = new Map();
   const group = new THREE.Group();
   group.name = 'islandRoot';
 
-  // WEIGHT VIEW: tint every block by how much it pushes the list.
-  const tint = { on: false, ax: 0, az: 0, comX: 0, comZ: 0 };
+  // WEIGHT VIEW: tint every block by its torque, weight times its lever arm off
+  // the keel line. Cool blue close in, gold through the middle, red for the
+  // heavy blocks far out; tint.tmax is the real maximum in the world right now.
+  const tint = { on: false, tmax: 1 };
   function setWeightView(on, info) {
     tint.on = !!on;
-    if (info) {
-      tint.ax = Math.sin(info.tiltZ || 0);
-      tint.az = -Math.sin(info.tiltX || 0);
-      tint.comX = info.comX || 0;
-      tint.comZ = info.comZ || 0;
-    }
+    if (info) tint.tmax = Math.max(1, info.tmax || 1);
   }
-  function weightTint(x, z) {
-    const dx = x + 0.5 - tint.comX;
-    const dz = z + 0.5 - tint.comZ;
-    const push = dx * tint.ax + dz * tint.az;
-    const mag = Math.min(1, Math.abs(push) / 14);
-    // red tips, blue balances; brightness grows with the push
-    const r = push > 0 ? 0.42 + 0.22 * mag : 0.03 + 0.03 * mag;
-    const g = 0.05 + 0.04 * (1 - mag);
-    const b = push > 0 ? 0.05 + 0.03 * mag : 0.40 + 0.25 * mag;
-    return [r, g, b];
+  function weightTint(x, z, type) {
+    const lever = Math.hypot(x + 0.5, z + 0.5);
+    const k = Math.min(1, (weightOf(type) * lever) / tint.tmax);
+    let r, g, b;
+    if (k < 0.5) {
+      const u = k / 0.5;
+      r = 0.16 + 0.5 * u; g = 0.42 + 0.4 * u; b = 0.95 - 0.2 * u;
+    } else {
+      const u = (k - 0.5) / 0.5;
+      r = 0.66 + 0.34 * u; g = 0.82 - 0.62 * u; b = 0.36 - 0.3 * u;
+    }
+    // vertex colours are consumed as linear values: bone them down so the hue
+    // that lands on screen is the hue picked above
+    return [Math.pow(r, 2.2), Math.pow(g, 2.2), Math.pow(b, 2.2)];
   }
 
   const rebuildQueue = new Set();
@@ -117,7 +118,7 @@ export function createChunkMesher(world) {
           if (!isSolid(type)) continue;
           const drowned = y < seaLevel;
           const cf = drowned ? 0.45 : 1.0;
-          const wt = tint.on ? weightTint(x, z) : null;
+          const wt = tint.on ? weightTint(x, z, type) : null;
           for (const face of FACES) {
             const [dx, dy, dz] = face.dir;
             const nx = x + dx, ny = y + dy, nz = z + dz;
@@ -137,7 +138,7 @@ export function createChunkMesher(world) {
               const ao = aoAt(x, y, z, face.dir, face.corners[i]);
               const faceShade = FACE_SHADE[face.dir.join(',')];
               const sh = cf * ao * faceShade * faceJitter(x, y, z);
-              if (wt) { const k = 0.5 + 0.5 * ao * faceShade; colors.push(Math.min(2, wt[0] * 2.1 * k), Math.min(2, wt[1] * 2.1 * k), Math.min(2, wt[2] * 2.1 * k)); }
+              if (wt) { const k = 0.55 + 0.45 * ao * faceShade; colors.push(wt[0] * k, wt[1] * k, wt[2] * k); }
               else colors.push(sh, sh, sh);
             }
             indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);

@@ -89,7 +89,7 @@ export function createBalanceBoard() {
   stage.appendChild(canvas);
   const foot = document.createElement('div');
   foot.style.cssText = 'display:flex;justify-content:space-between;font:700 10px/1.3 var(--font);color:#8FA3B8;letter-spacing:.04em;margin-top:4px;font-variant-numeric:tabular-nums;';
-  foot.innerHTML = '<span data-port>PORT 0 t</span><span data-starboard>STBD 0 t</span>';
+  foot.innerHTML = '<span data-port>PORT +0 t</span><span data-starboard>STBD +0 t</span>';
   panel.append(head, stage, foot);
   const tiltEl = head.querySelector('[data-tilt]');
   const portEl = foot.querySelector('[data-port]');
@@ -103,8 +103,13 @@ export function createBalanceBoard() {
       draw(s);
       tiltEl.textContent = (s.tiltDeg || 0).toFixed(1) + '°';
       tiltEl.style.color = (s.tiltDeg || 0) > 18 ? '#FF5A5F' : (s.tiltDeg || 0) > 10 ? '#FFB347' : '#5BE39B';
-      portEl.textContent = `PORT ${Math.round(s.port || 0)} t`;
-      starEl.textContent = `STBD ${Math.round(s.starboard || 0)} t`;
+      // the load added since launch, signed: a plus is weight this run put on
+      // that side, which is exactly what the keel solver is tilting on
+      const signed = (v) => (v >= 0 ? '+' : '\u2212') + Math.abs(Math.round(v)).toLocaleString('en-US');
+      portEl.textContent = `PORT ${signed(s.port || 0)} t`;
+      starEl.textContent = `STBD ${signed(s.starboard || 0)} t`;
+      portEl.style.color = (s.port || 0) > 0 ? '#FFB347' : '#8FA3B8';
+      starEl.style.color = (s.starboard || 0) > 0 ? '#FFB347' : '#8FA3B8';
     },
   };
 }

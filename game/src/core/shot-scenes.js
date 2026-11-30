@@ -152,17 +152,16 @@ function weightScene(ctx) {
   player.addInventory(0, 48);
   player.spawnAt(-13.5, (ctx.world.heights.get('-13,13') || 6) + 1, 13.5, -2.5);
 
-  // list the island, then let the real dive clock run into a dive
+  // list the island, then hold her heeled while the swell comes up over the low
+  // rim; the sim is frozen once the water is high, so the still is the dive
   loadPortRim(ctx, 19.6);
-  let guard = 60 * 90;
-  while (!tide.diving && guard-- > 0) ctx.sim.tick(TICK, { ui: false });
-  for (let i = 0; i < 26; i++) ctx.sim.tick(TICK, { ui: false });
+  if (tide.forceDive) tide.forceDive();
+  for (let i = 0; i < 60 * 2.2; i++) ctx.sim.tick(TICK, { ui: false });
+  if (ctx.freeze) ctx.freeze();
   mesher.buildAll();
 
-  const tv = getTilt();
-  const c = ctx.sim.com();
-  ctx.weightView.set(true, mesher, { tiltX: tv.tiltX, tiltZ: tv.tiltZ, comX: c.x, comZ: c.z });
-  ctx.setCamera(new THREE.Vector3(34, 11, 46), new THREE.Vector3(-2, 5, 0), 62);
+  ctx.weightView.set(true, mesher, ctx.weightInfo());
+  ctx.setCamera(new THREE.Vector3(-44, 3.5, 30), new THREE.Vector3(0, 1.5, 0), 62);
 }
 
 function capsizeScene(ctx) {
@@ -195,8 +194,12 @@ function capsizeScene(ctx) {
   for (let i = 0; i < 3; i++) sim.crate();
   tick(ctx, 6);
 
-  // overload the port side during the dive
-  loadPortRimTo(ctx, 36.5);
+  // overload the port side during the dive: heel her first, then keep loading
+  // while the swell is up, so the roll and the capsize happen in the water
+  loadPortRimTo(ctx, 29);
+  if (ctx.tide.forceDive) ctx.tide.forceDive();
+  tick(ctx, 1.0);
+  loadPortRimTo(ctx, 38);
   guard = 60 * 12;
   while (ctx.gameState() !== 'gameover' && guard-- > 0) sim.tick(TICK, { ui: false });
   mesher.buildAll();

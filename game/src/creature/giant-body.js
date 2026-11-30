@@ -122,9 +122,12 @@ export function createGiant({ scene }) {
   skinTex.minFilter = THREE.NearestFilter;
   skinTex.colorSpace = THREE.SRGBColorSpace;
   const skinMat = new THREE.MeshStandardMaterial({ map: skinTex, color: 0xffffff, roughness: 0.82, emissive: 0x1d5340, emissiveIntensity: 0.18 });
-  const bellyMat = new THREE.MeshStandardMaterial({ color: 0xcfe0cf, roughness: 0.92, emissive: 0x3f7263, emissiveIntensity: 0.55 });
+  // dark jade underside: the leviathan is a shell, not a pale hull
+  const bellyMat = new THREE.MeshStandardMaterial({ color: 0x2c6353, roughness: 0.92, emissive: 0x0d2a22, emissiveIntensity: 0.4 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e4337, roughness: 0.95 });
   const scuteTex = shellTexture();
+  bellyMat.map = scuteTex;
+  bellyMat.needsUpdate = true;
   const shellMat = new THREE.MeshStandardMaterial({ map: scuteTex, color: 0xbfe0d0, roughness: 0.9, emissive: 0x0d2a22, emissiveIntensity: 0.25 });
 
   // ---- shell: a low dome sunk under the waves, the lip just breaking --------
