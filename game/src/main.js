@@ -96,7 +96,7 @@ const capsizePanel = document.createElement('div');
 capsizePanel.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:flex-end;flex-direction:column;padding-bottom:8vh;background:rgba(0,0,0,0.38);z-index:11;pointer-events:none;text-align:center;';
 capsizePanel.innerHTML = '<div style="font:900 104px/1 sans-serif;color:#ff3b3b;text-shadow:0 4px 14px #000;">CAPSIZED</div><div id="capsize-stats" style="font:700 30px/1.4 monospace;color:#fff;text-shadow:0 2px 4px #000;margin-top:18px;"></div><div style="font:800 22px/1 sans-serif;color:#ffd27f;margin-top:20px;">Press R to restart.</div>';
 document.body.appendChild(capsizePanel);
-banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);color:#fff;font:34px/1.2 sans-serif;text-shadow:0 2px 6px #000;z-index:8;pointer-events:none;display:none;text-align:center;';
+banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);color:#fff;font:900 56px/1.05 sans-serif;text-shadow:0 0 6px #000,0 0 6px #000,2px 2px 10px #000;-webkit-text-stroke:2px #000;z-index:8;pointer-events:none;display:none;text-align:center;letter-spacing:2px;';
 document.body.appendChild(banner);
 
 // golden beam goal
@@ -727,7 +727,7 @@ function loop(now) {
     // the creature sings now and then
     if (gameState === STATE.PLAYING && t - lastSong > 26) { lastSong = t; audio.song(); }
 
-    hud.update({ tiltDeg, dives: td.dives, seaLevel: td.seaLevel, height: maxHeight(), targetHeight: td.seaLevel + 24, diveCountdown: td.nextDiveTime - td.elapsed, nextDiveInterval: 120, score, best });
+    hud.update({ tiltDeg, dives: td.dives, seaLevel: td.seaLevel, height: maxHeight(), targetHeight: td.seaLevel + 24, diveCountdown: td.nextDiveTime - td.elapsed, nextDiveInterval: td.nextDiveInterval, score, best });
 
     scoreTimer += dt;
     if (scoreTimer >= 1) {

@@ -13,16 +13,30 @@ export function createHud() {
   seaVal.style.cssText = 'font:900 40px/1 monospace;color:#fff;text-shadow:0 2px 4px #000;';
   seaVal.textContent = '-2.0';
   seaBox.append(seaLabel, seaVal);
-  const beamBox = document.createElement('div');
-  beamBox.style.cssText = 'background:rgba(8,16,28,0.72);border:2px solid rgba(255,215,0,0.7);border-radius:12px;padding:10px 14px;min-width:150px;';
-  const beamLabel = document.createElement('div');
-  beamLabel.style.cssText = 'font:700 13px/1 sans-serif;color:#ffd27f;letter-spacing:1px;';
-  beamLabel.textContent = 'TO BEAM';
-  const beamVal = document.createElement('div');
-  beamVal.style.cssText = 'font:900 40px/1 monospace;color:#ffd27f;text-shadow:0 2px 4px #000;';
-  beamVal.textContent = '24';
-  beamBox.append(beamLabel, beamVal);
-  left.append(seaBox, beamBox);
+  const spireBox = document.createElement('div');
+  spireBox.style.cssText = 'background:rgba(8,16,28,0.72);border:2px solid rgba(255,215,0,0.7);border-radius:12px;padding:10px 14px;min-width:150px;';
+  const spireLabel = document.createElement('div');
+  spireLabel.style.cssText = 'font:700 13px/1 sans-serif;color:#ffd27f;letter-spacing:1px;';
+  spireLabel.textContent = 'SPIRE';
+  const spireVal = document.createElement('div');
+  spireVal.style.cssText = 'font:900 34px/1 monospace;color:#ffd27f;text-shadow:0 2px 4px #000;';
+  spireVal.textContent = '0 / 24';
+  const spireHint = document.createElement('div');
+  spireHint.style.cssText = 'font:700 11px/1.2 sans-serif;color:#ffd27f;opacity:0.9;';
+  spireHint.textContent = 'Light a lantern in the beam';
+  spireBox.append(spireLabel, spireVal, spireHint);
+
+  const diveBox = document.createElement('div');
+  diveBox.style.cssText = 'background:rgba(8,16,28,0.72);border:2px solid rgba(255,120,120,0.7);border-radius:12px;padding:10px 14px;min-width:150px;';
+  const diveLabel = document.createElement('div');
+  diveLabel.style.cssText = 'font:700 13px/1 sans-serif;color:#ff9a9a;letter-spacing:1px;';
+  diveLabel.textContent = 'DIVE';
+  const diveVal = document.createElement('div');
+  diveVal.style.cssText = 'font:900 26px/1 monospace;color:#fff;text-shadow:0 2px 4px #000;';
+  diveVal.textContent = '0 \u00b7 next 2:00';
+  diveBox.append(diveLabel, diveVal);
+
+  left.append(seaBox, spireBox, diveBox);
   document.body.appendChild(left);
 
   // top-center: keel dial with an outer dive countdown ring
@@ -83,7 +97,7 @@ export function createHud() {
   meter.appendChild(goal);
   document.body.appendChild(meter);
 
-  const panel = { seaVal, beamVal, scoreVal, bestVal, needle, diveRing, fill, goal };
+  const panel = { seaVal, spireVal, diveVal, scoreVal, bestVal, needle, diveRing, fill, goal };
 
   return {
     update({ tiltDeg, dives, seaLevel, height, targetHeight, diveCountdown, nextDiveInterval, score, best }) {
@@ -91,9 +105,14 @@ export function createHud() {
       seaVal.textContent = Number(seaLevel).toFixed(1);
       const maxH = targetHeight || (seaLevel + 24);
       const toBeam = Math.max(0, Math.round(maxH - height));
-      beamVal.textContent = toBeam;
+      spireVal.textContent = `${Math.max(0, Math.round(height))} / ${maxH}`;
       if (score !== undefined) scoreVal.textContent = Math.floor(score);
       if (best !== undefined) bestVal.textContent = 'BEST ' + best;
+      // dive pressure line
+      const mins = Math.floor(dc / 60);
+      const secs = Math.floor(dc % 60);
+      const diveNo = (dives || 0) + 1;
+      diveVal.textContent = `${dives || 0} \u00b7 next ${mins}:${String(secs).padStart(2, '0')}`;
       const ang = Math.min(180, (tiltDeg / 35) * 150);
       needle.style.transform = `translateX(-50%) rotate(${ang}deg)`;
       // dive countdown ring

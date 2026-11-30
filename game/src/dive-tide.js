@@ -13,6 +13,7 @@ export function createDiveTide() {
   let diving = false;
   let diveTimer = 0;
   let nextDiveTime = intervalFor(1);
+  let currentInterval = intervalFor(1);
   let hornPlayed = false;
   let hornJustFired = false;
   let warning = false;
@@ -26,6 +27,7 @@ export function createDiveTide() {
     get dives() { return dives; },
     get diving() { return diving; },
     get elapsed() { return elapsed; },
+    get nextDiveInterval() { return currentInterval; },
     update(dt) {
       elapsed += dt;
       hornJustFired = false;
@@ -48,7 +50,8 @@ export function createDiveTide() {
         dives++;
         seaStart = seaLevel;
         seaEnd = seaLevel + 2;
-        nextDiveTime = elapsed + intervalFor(dives + 1);
+        currentInterval = intervalFor(dives + 1);
+        nextDiveTime = elapsed + currentInterval;
       }
 
       if (diving) {
@@ -92,7 +95,8 @@ export function createDiveTide() {
     },
     reset() {
       elapsed = 0; dives = 0; seaLevel = -2; seaStart = -2; seaEnd = -2;
-      diving = false; diveTimer = 0; nextDiveTime = intervalFor(1);
+      diving = false; diveTimer = 0;       nextDiveTime = intervalFor(1);
+      currentInterval = intervalFor(1);
       hornPlayed = false; hornJustFired = false; warning = false;
       driftX = 0; driftZ = 0; driftTargetX = 0; driftTargetZ = 0; driftTimer = 2;
     },
