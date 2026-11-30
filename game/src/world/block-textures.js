@@ -2,7 +2,7 @@
 // palette and one readable motif per block. Lantern, brass and float-moss carry
 // an emissive companion tile so they glow at dusk.
 import * as THREE from '../../vendor/three.module.min.js';
-import { BLOCK, BLOCKS } from '../block-types.js';
+import { BLOCK, BLOCKS } from './block-types.js';
 
 export const TILE = 16;
 export const BLOCKS_COUNT = 12;

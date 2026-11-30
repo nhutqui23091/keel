@@ -2,7 +2,7 @@
 // under the shelf (drifting jellyfish, circling fish schools). Everything is
 // additive/transparent so it reads against the dusk sky and the dark sea.
 import * as THREE from '../../vendor/three.module.min.js';
-import { BLOCK } from '../block-types.js';
+import { BLOCK } from './block-types.js';
 
 function glowTexture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
   const c = document.createElement('canvas');

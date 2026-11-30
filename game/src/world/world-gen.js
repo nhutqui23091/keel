@@ -1,6 +1,6 @@
 // Procedural island generator for KEEL: seeded, symmetric, layered voxel world.
 import { BLOCK } from './block-types.js';
-import { initWorldTotals } from './keel-balance.js';
+import { initWorldTotals } from '../balance/keel-balance.js';
 
 function mulberry32(seed) {
   let a = seed >>> 0;

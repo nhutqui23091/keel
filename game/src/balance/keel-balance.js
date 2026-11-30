@@ -1,5 +1,5 @@
 // Keel balance: center of mass on the XZ plane drives the island's tilt. No rigid body; smoothed angle.
-import { weightOf, isSolid } from './block-types.js';
+import { weightOf, isSolid } from '../world/block-types.js';
 
 const SMOOTH = 0.08;
 const SPRING = 6.0;

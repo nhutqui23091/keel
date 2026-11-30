@@ -1,7 +1,7 @@
 // Mesher: face-culled, merged BufferGeometry per 16x16 chunk, canvas-drawn texture atlas.
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 import { BLOCK, BLOCKS, isSolid } from './block-types.js';
-import { buildBlockAtlas, TILES } from './world/block-textures.js';
+import { buildBlockAtlas, TILES } from './block-textures.js';
 
 const CHUNK = 16;
 

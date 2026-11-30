@@ -2,10 +2,10 @@
 // Position and velocity are kept in island-LOCAL space; world conversion happens
 // only for the camera and tilt. This keeps the rocking island from pushing the
 // player around.
-import * as THREE from '../vendor/three.module.min.js';
-import { BLOCK, BLOCKS, isSolid, hardnessOf, colorsOf } from './block-types.js';
-import { markDirty, placementTiltDelta } from './keel-balance.js';
-import { createHotbar } from './ui/hotbar.js';
+import * as THREE from '../../vendor/three.module.min.js';
+import { BLOCK, BLOCKS, isSolid, hardnessOf, colorsOf } from '../world/block-types.js';
+import { markDirty, placementTiltDelta } from '../balance/keel-balance.js';
+import { createHotbar } from '../ui/hotbar.js';
 
 const HOTBAR_BLOCKS = [BLOCK.BASALT, BLOCK.STONE, BLOCK.DRIFTWOOD, BLOCK.MOSS, BLOCK.SAND, BLOCK.BRASS, BLOCK.LANTERN, BLOCK.CORAL, BLOCK.FLOAT_MOSS];
 

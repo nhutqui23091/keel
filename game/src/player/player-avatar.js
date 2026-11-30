@@ -1,7 +1,7 @@
 // The keeper: a small voxel islander with a driftwood coat, a brass-hooked
 // lantern and a pick. Built in island-local space so it rides the tilt with the
 // world. Only shown in third person (V).
-import * as THREE from '../vendor/three.module.min.js';
+import * as THREE from '../../vendor/three.module.min.js';
 
 export function createAvatar({ parent }) {
   const group = new THREE.Group();
