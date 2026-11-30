@@ -118,7 +118,7 @@ function coverScene(ctx) {
   player.addInventory(0, 48);
 
   // keeper stands on the low port edge, inboard of the ghost block
-  const kx = -15, kz = 19;
+  const kx = -19, kz = 17;
   const kh = world.heights.get(`${kx},${kz}`) || 6;
   player.spawnAt(kx + 0.5, kh + 1, kz + 0.5, 2.6);
 
@@ -140,7 +140,7 @@ function coverScene(ctx) {
   tumblingBlocks(ctx);
   // the aim is in world space: the solver has already rolled the island, so the
   // keeper's local y reads much lower once islandRoot's tilt is applied
-  ctx.setCamera(new THREE.Vector3(-40, 9.5, 21), new THREE.Vector3(-12, 3.0, 14), 52);
+  ctx.setCamera(new THREE.Vector3(-52, 8.5, 40), new THREE.Vector3(-14, 4.5, 8), 50);
   return { ghostEl: ghost };
 }
 

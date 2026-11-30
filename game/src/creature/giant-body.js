@@ -103,7 +103,7 @@ function shellFoam() {
 export function createGiant({ scene }) {
   const group = new THREE.Group();
   group.name = 'giant';
-  group.rotation.y = -0.7;
+  group.rotation.y = -1.45;
 
   const skinCanvas = document.createElement('canvas');
   skinCanvas.width = 48; skinCanvas.height = 48;
@@ -172,63 +172,104 @@ export function createGiant({ scene }) {
   belly.scale.set(1, 0.34, 1);
   group.add(belly);
 
-  // ---- head at the front (+z) ----------------------------------------------
+  // ---- head at the front (+z): an ancient sea-turtle leviathan -------------
+  // A wedge skull under a heavy brow, cream-jade jaw and throat plates, a mouth
+  // line ending in a hooked beak, barnacled crown with kelp and moss, scute
+  // plates down the nape, and one amber eye with a slit pupil under the brow.
   const head = new THREE.Group();
   head.position.set(0, 0.4, SHELL_R + 2);
-  head.scale.setScalar(1.55);
+  head.scale.setScalar(1.45);
   group.add(head);
 
-  const neck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 3.6, 4.2), skinMat);
-  neck.position.set(0, 1.2, 2.4);
-  head.add(neck);
-  const cranium = new THREE.Mesh(new THREE.BoxGeometry(6.4, 5.2, 6), skinMat);
-  cranium.position.set(0, 5.2, 1.2);
-  head.add(cranium);
-  const brow = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.9, 1.1), darkMat);
-  brow.position.set(0, 8.0, 2.9);
-  head.add(brow);
-  const snout = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.4, 3.4), skinMat);
-  snout.position.set(0, 3.6, 4.6);
-  head.add(snout);
-  const snoutTip = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.2, 1.4), skinMat);
-  snoutTip.position.set(0, 4.2, 6.4);
-  head.add(snoutTip);
-  const jaw = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.9, 3.8), darkMat);
-  jaw.position.set(0, 2.2, 4.4);
-  head.add(jaw);
-  const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(4.9, 0.12, 3.9), new THREE.MeshBasicMaterial({ color: 0x0a1a16 }));
-  mouthLine.position.set(0, 2.68, 4.4);
-  head.add(mouthLine);
-  const nostrilGeo = new THREE.BoxGeometry(0.45, 0.35, 0.3);
-  for (const sx of [-1, 1]) {
-    const n = new THREE.Mesh(nostrilGeo, darkMat);
-    n.position.set(sx * 1.1, 5.2, 7.05);
-    head.add(n);
+  const creamMat = new THREE.MeshStandardMaterial({ color: 0xd9ecdb, roughness: 0.88, emissive: 0x3c6a58, emissiveIntensity: 0.22 });
+  const mossMat = new THREE.MeshStandardMaterial({ color: 0x5fa83c, roughness: 0.95 });
+  const kelpMat = new THREE.MeshStandardMaterial({ color: 0x2f5a2a, roughness: 0.95 });
+  const barnMat = new THREE.MeshStandardMaterial({ color: 0xe8f0de, roughness: 0.8 });
+  const slotMat = new THREE.MeshBasicMaterial({ color: 0x0a1a16 });
+  const irisMat = new THREE.MeshBasicMaterial({ color: 0xffa528 });
+  const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0b1412 });
+  const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const rimMat = new THREE.MeshBasicMaterial({ color: 0xff4a4f });
+  const foamMat = new THREE.MeshBasicMaterial({ color: 0xf2fff8, transparent: true, opacity: 0.78 });
+
+  function box(w, h, d, mat, x, y, z, parent) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    (parent || head).add(m);
+    return m;
   }
-  for (let i = 0; i < 9; i++) {
-    const bn = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), darkMat);
-    const side = i % 2 ? 1 : -1;
-    bn.position.set(side * (2.8 + (i % 3) * 0.4), 2.6 + (i % 4) * 0.9, 2 + (i % 3) * 1.6);
-    head.add(bn);
-  }
-  const socket = new THREE.Mesh(new THREE.BoxGeometry(3.0, 3.0, 0.8), darkMat);
-  socket.position.set(-1.5, 5.9, 4.2);
-  head.add(socket);
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe93d });
-  const eye = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.3, 12, 24), eyeMat);
-  eye.position.set(-1.5, 5.9, 4.7);
-  head.add(eye);
-  const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 14), new THREE.MeshBasicMaterial({ color: 0x101418 }));
-  pupil.position.set(-1.5, 5.9, 4.85);
-  head.add(pupil);
-  const eyeLight = new THREE.PointLight(0xffdd44, 3.6, 20, 2);
-  eyeLight.position.set(-1.5, 6.2, 6.4);
-  head.add(eyeLight);
+
+  // neck: stepped courses, with scutes running down the nape into the water
+  box(7.6, 2.2, 5.4, skinMat, 0, 1.0, 1.8);
+  box(6.6, 2.0, 4.9, skinMat, 0, 2.7, 2.0);
+  box(5.8, 1.9, 4.4, skinMat, 0, 4.2, 2.2);
   for (let i = 0; i < 4; i++) {
-    const spike = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4 - i * 0.2, 1.1), darkMat);
-    spike.position.set(0, 8.4 - i * 0.15, 0.4 - i * 1.4);
-    head.add(spike);
+    box(3.9 - i * 0.55, 0.5, 1.1, i % 2 ? scuteMatDark : scuteMat, 0, 5.3 - i * 1.2, 0.1 - i * 0.4);
   }
+  // cream-jade throat plates stepping down under the jaw
+  box(4.4, 0.6, 1.2, creamMat, 0, 4.62, 3.5);
+  box(5.2, 0.7, 1.6, creamMat, 0, 3.72, 2.6);
+  box(6.0, 0.8, 1.9, creamMat, 0, 2.72, 1.7);
+
+  // wedge skull: widest at the brow, narrowing and dropping into the snout
+  const cranium = box(6.0, 3.2, 5.0, skinMat, 0, 6.4, 2.6);
+  const snout = box(4.6, 2.1, 2.6, skinMat, 0, 5.9, 5.6);
+  const snoutTip = box(3.4, 1.5, 1.6, skinMat, 0, 5.55, 7.2);
+  const brow = box(6.4, 1.0, 2.4, skinMat, 0, 8.0, 4.0);
+  box(6.2, 0.5, 1.8, darkMat, 0, 7.38, 4.15);
+
+  // the jaw rides its own pivot so it can part
+  const jaw = new THREE.Group();
+  jaw.position.set(0, 4.9, 4.2);
+  head.add(jaw);
+  box(4.8, 0.9, 4.6, creamMat, 0, -0.45, 0.6, jaw);
+  box(4.0, 0.6, 2.0, creamMat, 0, -0.5, 2.6, jaw);
+  box(2.4, 0.55, 1.2, creamMat, 0, -0.42, 3.6, jaw);
+  // hooked beak on the upper mandible, turning down over the jaw
+  box(2.0, 0.62, 0.9, creamMat, 0, 5.05, 7.9);
+  box(1.3, 0.5, 0.6, creamMat, 0, 4.66, 8.05);
+  const mouthLine = box(4.9, 0.1, 4.5, slotMat, 0, 5.02, 4.7);
+
+  // two nostril pits on the top of the snout, each with a raised rim behind
+  for (const sx of [-1, 1]) {
+    box(0.62, 0.18, 0.55, skinMat, sx * 0.98, 6.12, 7.1);
+    box(0.42, 0.28, 0.38, slotMat, sx * 0.98, 6.18, 7.3);
+  }
+
+  // barnacle clusters, kelp strands and moss across the crown
+  const barnSpots = [[-2.1, 8.3, 1.4], [1.5, 8.28, 1.9], [0.2, 8.36, 0.5], [2.3, 8.2, 3.1], [-1.3, 8.34, 3.4]];
+  barnSpots.forEach(([x, y, z], i) => {
+    box(0.38, 0.34, 0.38, barnMat, x, y, z);
+    box(0.24, 0.26, 0.24, barnMat, x + 0.34, y + 0.1, z - 0.2);
+    if (i % 2 === 0) box(0.2, 0.22, 0.2, barnMat, x - 0.28, y + 0.16, z + 0.24);
+  });
+  for (const [x, z, len, tilt] of [[2.55, 1.0, 3.0, 0.18], [-2.8, 1.6, 2.4, -0.22], [1.1, -0.7, 2.0, 0.1]]) {
+    const k = box(0.2, len, 0.22, kelpMat, x, 8.2 - len / 2, z);
+    k.rotation.z = tilt;
+  }
+  box(1.8, 0.18, 1.2, mossMat, -1.4, 8.5, 2.2);
+  box(1.2, 0.16, 0.9, mossMat, 1.9, 8.46, 0.2);
+  box(0.9, 0.16, 1.6, mossMat, 0.4, 8.5, 3.6);
+
+  // the eye: amber iris, dark vertical slit, a white glint under the brow
+  const socket = box(2.8, 2.6, 0.7, darkMat, -1.9, 6.6, 4.95);
+  const rim = box(3.0, 2.8, 0.5, rimMat, -1.9, 6.6, 5.12);
+  rim.visible = false;
+  const eye = box(1.9, 1.7, 0.3, irisMat, -1.9, 6.55, 5.28);
+  const pupil = box(0.5, 1.5, 0.14, pupilMat, -1.9, 6.55, 5.46);
+  box(0.42, 0.42, 0.1, glintMat, -2.32, 7.02, 5.5);
+  const lid = box(2.2, 1.9, 0.42, skinMat, -1.9, 7.85, 5.32);
+  const eyeLight = new THREE.PointLight(0xffa528, 3.6, 20, 2);
+  eyeLight.position.set(-1.9, 6.6, 6.6);
+  head.add(eyeLight);
+
+  // foam collar where the neck meets the water, and a few drips off the jaw
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const f = box(0.9, 0.34, 0.55, foamMat, Math.cos(a) * 4.3, 0.55, 1.8 + Math.sin(a) * 2.7);
+    f.rotation.y = -a;
+  }
+  const drips = [[-1.6, 4.3], [0.9, 5.2], [2.3, 3.6]].map(([x, z]) => box(0.16, 0.7, 0.16, foamMat, x, 3.1, z));
 
   // ---- flippers ------------------------------------------------------------
   const flipperGeo = new THREE.BoxGeometry(11, 1.1, 4.6);
@@ -261,7 +302,7 @@ export function createGiant({ scene }) {
   foam.position.y = SEA + 0.08;
   group.add(foam);
 
-  const parts = [dome, belly, cranium, brow, snout, snoutTip, jaw, socket, eye, pupil, flipperL, flipperR, tail, tail2, fin, finTip];
+  const parts = [dome, belly, cranium, brow, jaw, socket, eye, pupil, lid, snout, snoutTip, flipperL, flipperR, tail, tail2, fin, finTip];
   const boxes = parts.map(() => new THREE.Box3());
   function updateBoxes() {
     group.updateMatrixWorld(true);
@@ -282,7 +323,9 @@ export function createGiant({ scene }) {
     const turn = Math.sin(t * 0.23) * 0.22 + (mood === 'BUCKING' ? Math.sin(t * 7) * 0.05 : 0);
     head.rotation.y = turn + 0.95 + (opts.headYaw || 0);
     head.rotation.x = nod;
-    head.position.y = diveT * 0.9 + (opts.headLift || 0) + Math.sin(t * 0.6) * 0.12;
+    // the neck holds the skull clear of the swell: the leviathan carries its
+    // head high even when the island is heeled hard over
+    head.position.y = 3.4 + diveT * 0.9 + (opts.headLift || 0) + Math.sin(t * 0.6) * 0.12;
     head.position.z = SHELL_R - 2 + diveT * 0.15;
     jaw.rotation.x = 0.06 + Math.max(0, Math.sin(t * 0.5)) * 0.05 + (mood === 'DIVING' ? 0.1 : 0);
 
@@ -301,18 +344,29 @@ export function createGiant({ scene }) {
     fin.position.y = SEA + 3.2 + diveT * 0.4; finTip.position.y = SEA + 7.4 + diveT * 0.4;
 
     blinkT += dt;
-    if (blinkT > 3.1 + (mood === 'DOZING' ? 1.6 : 0)) blinkT = 0;
-    const blink = blinkT < 0.12;
-    eye.scale.y = blink ? 0.12 : 1;
-    pupil.scale.y = blink ? 0.12 : 1;
+    const blink = blinkT > 3.1 + (mood === 'DOZING' ? 1.6 : 0);
+    if (blink) blinkT = 0;
+    // the lid does the mood: half shut dozing, open restless, wide bucking
+    let lidScale = 0.32, lidY = 7.86;
+    if (mood === 'DOZING') { lidScale = 1.0; lidY = 7.35; }
+    else if (mood === 'BUCKING') { lidScale = 0.18; lidY = 7.96; }
+    if (blinkT < 0.12) { lidScale = 1.05; lidY = 6.55; }
+    lid.scale.y = lidScale;
+    lid.position.y = lidY;
+    rim.visible = mood === 'BUCKING';
 
-    if (mood === 'BUCKING') eyeMat.color.setHex(0xff5a5f);
-    else if (mood === 'DIVING') eyeMat.color.setHex(0x4fd1c5);
-    else if (mood === 'RESTLESS') eyeMat.color.setHex(0xffb347);
-    else eyeMat.color.setHex(0xffe93d);
-    eyeLight.color.copy(eyeMat.color);
-    eyeLight.intensity = mood === 'BUCKING' ? 5.2 : 3.6;
+    const irisHex = mood === 'BUCKING' ? 0xff7a2a : 0xffa528;
+    irisMat.color.setHex(irisHex);
+    eyeLight.color.setHex(irisHex);
+    eyeLight.intensity = mood === 'BUCKING' ? 5.4 : 3.6;
     mouthLine.material.color.copy(mouthBase);
+
+    // drips fall from the jaw and the collar breathes with the swell
+    drips.forEach((d, i) => {
+      const cycle = (t * 0.9 + i * 0.37) % 1;
+      d.position.y = 3.3 - cycle * 1.6;
+      d.scale.y = 1 - cycle * 0.55;
+    });
 
     // keep the foam on the level sea while the island rolls
     foam.rotation.x = -(opts.roll || 0);
