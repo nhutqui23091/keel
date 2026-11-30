@@ -635,6 +635,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     mineRing.style.display = 'none';
   }
   let ghostLocked = false;
+  function hideGhost() { ghostLocked = true; ghost.style.display = 'none'; }
   function showGhost(text, color) {
     ghostLocked = true;
     ghost.style.display = 'block';
@@ -652,7 +653,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     update, position, velocity, inventory,
     selectedSlot: () => selectedSlot,
     get locked() { return locked; },
-    lockHint, setUiVisible, showGhost, setClickHintEnabled,
+    lockHint, setUiVisible, showGhost, hideGhost, setClickHintEnabled,
     addInventory, refreshHotbar, spawnAt, spawn,
     breakBlockAt, placeBlockAt,
   };

@@ -406,7 +406,7 @@ function renderTitle() {
     return `<span style="padding:6px 14px;border-radius:999px;border:2px solid ${on ? '#ffd27f' : 'rgba(255,255,255,0.35)'};background:${on ? '#ffd27f' : 'rgba(0,0,0,0.35)'};color:${on ? '#1a1a1a' : '#fff'};font:800 14px sans-serif;cursor:pointer;">${label}</span>`;
   };
   const seedLabel = selectedSeedType === 'daily' ? `Daily (${dailySeed})` : `Random (${selectedSeed})`;
-  screens.show(`<div style="background:rgba(8,16,28,0.88);border:2px solid rgba(255,210,127,0.65);border-radius:18px;padding:26px 40px;max-width:760px;box-shadow:0 0 48px rgba(0,0,0,0.7);text-align:center;"><h1 class='keel-logo'>KEEL</h1><p class='keel-tag'>Build high. Stay balanced. Don't capsize.</p><div style="display:flex;gap:18px;justify-content:center;align-items:center;margin:10px 0;font:700 18px sans-serif;color:#fff;"><span>🧱 weight</span><span style="opacity:0.6;">→</span><span>🏝️ tilt</span><span style="opacity:0.6;">→</span><span>💥 capsize</span></div><p style="font:700 18px sans-serif;color:#ffd27f;margin:6px 0;">Light a lantern in the golden beam to win</p><div style="background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);border-radius:10px;padding:10px 16px;font:13px monospace;color:#fff;margin:10px 0;line-height:1.7;">WASD move · Space jump · Shift sprint<br/>LMB mine (hold) · RMB place · 1-8 / wheel hotbar<br/>Esc pause</div><div style="margin:10px 0;"><div style="font:700 13px sans-serif;color:#9fd6ff;letter-spacing:1px;margin-bottom:6px;">DIFFICULTY (1/2/3 or arrows)</div><div style="display:flex;gap:8px;justify-content:center;">${pill('calm','1 Calm Waters')}${pill('open','2 Open Sea')}${pill('storm','3 Storm')}</div></div><div style="margin:8px 0;"><div style="font:700 13px sans-serif;color:#9fd6ff;letter-spacing:1px;margin-bottom:6px;">SEED (D / R)</div><div style="display:flex;gap:16px;justify-content:center;font:700 14px monospace;color:#fff;"><span style="opacity:${selectedSeedType==='daily'?1:0.55};">D Daily (${dailySeed})</span><span style="opacity:${selectedSeedType==='random'?1:0.55};">R Random</span></div><div style="font:12px monospace;color:#ffd27f;margin-top:4px;">${seedLabel}</div></div><p class='keel-enter'>Press ENTER to start</p><p class='keel-best'>Best: ${best}</p></div>`);
+  screens.show(`<div style="background:rgba(8,16,28,0.88);border:2px solid rgba(255,210,127,0.65);border-radius:18px;padding:26px 40px;max-width:760px;box-shadow:0 0 48px rgba(0,0,0,0.7);text-align:center;"><h1 class='keel-logo'>KEEL</h1><p class='keel-tag'>Build high. Stay balanced. Don't capsize.</p><div style="display:flex;gap:18px;justify-content:center;align-items:center;margin:10px 0;font:700 18px sans-serif;color:#fff;"><span>🧱 weight</span><span style="opacity:0.6;">→</span><span>🏝️ tilt</span><span style="opacity:0.6;">→</span><span>💥 capsize</span></div><p style="font:700 18px sans-serif;color:#ffd27f;margin:6px 0;">Light a lantern in the golden beam to win</p><div style="background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);border-radius:10px;padding:10px 16px;font:13px monospace;color:#fff;margin:10px 0;line-height:1.7;">WASD move · Space jump · Shift sprint<br/>LMB mine (hold) · RMB place · 1-8 / wheel hotbar<br/>Esc pause</div><div style="margin:10px 0;"><div style="font:700 13px sans-serif;color:#9fd6ff;letter-spacing:1px;margin-bottom:6px;">DIFFICULTY (1/2/3 or arrows)</div><div style="display:flex;gap:8px;justify-content:center;">${pill('calm','1 Calm Waters')}${pill('open','2 Open Sea')}${pill('storm','3 Storm')}</div></div><div style="margin:8px 0;"><div style="font:700 13px sans-serif;color:#9fd6ff;letter-spacing:1px;margin-bottom:6px;">SEED (D / R)</div><div style="display:flex;gap:16px;justify-content:center;font:700 14px monospace;color:#fff;"><span style="opacity:${selectedSeedType==='daily'?1:0.55};">D Daily (${dailySeed})</span><span style="opacity:${selectedSeedType==='random'?1:0.55};">R Random</span></div></div><p class='keel-enter'>Press ENTER to start</p><p class='keel-best'>Best: ${best}</p></div>`);
 }
 renderTitle();
 
@@ -435,7 +435,7 @@ if (shotParam) {
   }
   if (shotParam === '1') {
     screens.hide();
-    forceTilt(18);
+    forceTilt(22);
     placeCrateAt(26, 10);
     placeCrateAt(24, 14);
     player.showGhost('+2.8\u00b0', '#e74c3c');
@@ -447,24 +447,25 @@ if (shotParam) {
   if (shotParam === '2') {
     screens.hide();
     player.setUiVisible(false);
+    if (player.hideGhost) player.hideGhost();
     forceTilt(40);
     vignette.style.opacity = '0.85';
     // loose blocks sliding off the low edge
     const debris = new THREE.Group();
     const pal2 = [0x2a2a32, 0x7a7670, 0x7a5230, 0xd8c088, 0xb8860b];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: pal2[i % pal2.length], roughness: 0.9 }));
       m.scale.setScalar(1.25);
-      m.position.set(26 - i * 3, 2 + (i % 3), 14 - i * 2);
+      m.position.set(18 - i * 2, 2 + (i % 3), -16 + i * 2);
       m.rotation.set(i * 0.6, i * 1.1, i * 0.3);
       m.castShadow = true;
       debris.add(m);
     }
     scene.add(debris);
     // white splashes
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       const sp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.15, 1.6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
-      sp.position.set(24 - i * 3, -1.5, 12 - i * 2);
+      sp.position.set(16 - i * 2, -1.5, -18 + i * 2);
       scene.add(sp);
     }
     camera.position.set(44, 12, 28);
@@ -888,7 +889,7 @@ function loop(now) {
   renderer.render(scene, camera);
 
   if (shotParam && !window.__shotReady && !window.__shotTimer) {
-    const delay = shotParam === '2' ? 2200 : 1000;
+    const delay = shotParam === '2' ? 5000 : 1000;
     window.__shotTimer = setTimeout(() => { window.__shotReady = true; }, delay);
   }
   requestAnimationFrame(loop);
