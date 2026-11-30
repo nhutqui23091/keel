@@ -16,7 +16,7 @@ const HZ = PLAYER_W / 2 - 0.001;
 const HY = PLAYER_H / 2 - 0.001;
 const EPS = 0.001;
 
-export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, getSeaLevel, getTargetHeight, onWin, onMine, onPlace, onWashedAshore, showClickHint = true }) {
+export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, creatureBoxes = [], getSeaLevel, getTargetHeight, onWin, onMine, onPlace, onWashedAshore, showClickHint = true }) {
   const keys = new Set();
   let locked = false;
   let yaw = 0, pitch = 0;
@@ -333,6 +333,26 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     return isSolid(world.blocks.get(`${Math.floor(x)},${Math.floor(y)},${Math.floor(z)}`));
   }
 
+  const collideCorner = new THREE.Vector3();
+  const collideBounds = new THREE.Box3();
+  function hitsCreature(pos) {
+    if (!creatureBoxes.length) return false;
+    collideBounds.makeEmpty();
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      collideCorner.set(
+        pos.x + sx * (HX - EPS),
+        pos.y + sy * (HY - EPS),
+        pos.z + sz * (HZ - EPS),
+      );
+      islandRoot.localToWorld(collideCorner);
+      collideBounds.expandByPoint(collideCorner);
+    }
+    for (const box of creatureBoxes) {
+      if (box && !box.isEmpty() && box.intersectsBox(collideBounds)) return true;
+    }
+    return false;
+  }
+
   function collides(pos) {
     const minX = Math.floor(pos.x - HX + EPS);
     const maxX = Math.floor(pos.x + HX - EPS);
@@ -345,7 +365,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
         for (let z = minZ; z <= maxZ; z++) {
           if (isSolid(world.blocks.get(`${x},${y},${z}`))) return true;
         }
-    return false;
+    return hitsCreature(pos);
   }
 
   // DDA raycast in local space

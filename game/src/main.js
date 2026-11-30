@@ -249,6 +249,14 @@ fin.position.set(-44, 7, 0);
 creature.add(fin);
 scene.add(creature);
 
+// Solid creature parts: world-space boxes refreshed once each rendered frame.
+const creatureParts = [head, brow, snout, jaw, jawLine, socket, eye, pupil, headFin, tail, tail2, fin];
+const creatureBoxes = creatureParts.map(() => new THREE.Box3());
+function updateCreatureBoxes() {
+  creature.updateMatrixWorld(true);
+  for (let i = 0; i < creatureParts.length; i++) creatureBoxes[i].setFromObject(creatureParts[i], true);
+}
+
 // red tilt vignette, drawn above the canvas but below the HUD
 const vignette = document.createElement('div');
 vignette.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;background:radial-gradient(ellipse at center, rgba(160,0,0,0) 48%, rgba(190,20,20,0.85) 100%);';
@@ -379,7 +387,7 @@ function openCrate(x, y, z) {
 }
 
 const player = createPlayerControls({
-  camera, canvas, world, islandRoot, mesher,
+  camera, canvas, world, islandRoot, mesher, creatureBoxes,
   getSeaLevel: () => tide.seaLevel,
   getTargetHeight: () => tide.seaLevel + 24,
   onWin: () => { if (gameState === STATE.PLAYING) winGame(); },
@@ -822,6 +830,8 @@ function loop(now) {
       updateScoreUI();
     }
 
+    updateCreatureBoxes();
+    islandRoot.updateMatrixWorld(true);
     player.update(dt);
     player.setClickHintEnabled(gameState === STATE.PLAYING);
     for (const g of crateGlows) {
