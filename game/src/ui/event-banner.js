@@ -13,7 +13,18 @@ export function createEventBanner(container) {
   return {
     el: root,
     show(text, subText, seconds = 3.2, color) {
-      main.textContent = text;
+      // a degree mark gets its own small span: at 50px with a 3px stroke it
+      // otherwise reads as a stray bullseye ring after the number
+      main.textContent = '';
+      String(text).split('\u00b0').forEach((part, i) => {
+        if (i) {
+          const d = document.createElement('span');
+          d.textContent = '\u00b0';
+          d.style.cssText = 'font:700 0.60em/1 var(--font);-webkit-text-stroke:0;text-shadow:0 0 5px #000,0 0 5px #000;margin-left:1px;vertical-align:0.52em;letter-spacing:0;';
+          main.appendChild(d);
+        }
+        if (part) main.appendChild(document.createTextNode(part));
+      });
       main.style.color = color || '#F2F5F8';
       sub.textContent = subText || '';
       sub.style.display = subText ? 'inline-block' : 'none';

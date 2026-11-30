@@ -2,6 +2,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { BLOCK, BLOCKS, colorsOf, isSolid, weightOf } from './world/block-types.js';
 import { generateIsland } from './world/world-gen.js';
+import { createSea } from './world/sea.js';
+import { createSkyAndLight } from './world/sky-and-light.js';
+import { createGiant } from './creature/giant-body.js';
 import { createChunkMesher } from './world/chunk-mesher.js';
 import { createPlayerControls } from './player/player-controls.js';
 import { updateTilt, checkCapsize, shedLooseBlock, resetKeel, forceTilt, setTiltSensitivity, initWorldTotals, markDirty, computeCenterOfMass, getTilt } from './balance/keel-balance.js';
@@ -17,9 +20,6 @@ import { createBuildOrders } from './campaign/build-orders.js';
 import { LEGS, legName } from './campaign/voyage-route.js';
 import { createAudio } from './core/audio-synth.js';
 import { createScreens } from './core/screens.js';
-import { createSkyAndLight } from './world/sky-and-light.js';
-import { createSea } from './world/sea.js';
-import { createGiant } from './creature/giant-body.js';
 import { createFx } from './world/fx.js';
 
 const canvas = document.getElementById('stage');
@@ -58,7 +58,7 @@ if (shotParam) { selectedSeed = shotParam === '4' ? dailySeed : 12345; selectedS
 let loadedDifficulty = currentDifficulty;
 setTiltSensitivity(DIFFICULTIES[currentDifficulty].tiltSens);
 
-const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 340);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 900);
 
 const world = generateIsland({ seed, radius: 28 });
 const mesher = createChunkMesher(world);
@@ -368,6 +368,55 @@ function hideHud() {
   hud.banner.hide();
 }
 let shotHud = null;
+if (shotParam) window.__dbg = { world, player, avatar, camera, islandRoot, creature, ghost: worldLabels };
+
+// cover props: the ghost block under the keeper's hand and rocks breaking the water
+function addGhostBlock(x, y, z) {
+  const ghostBlock = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
+    new THREE.LineBasicMaterial({ color: 0xFFC857, transparent: true, opacity: 0.95 }),
+  );
+  ghostBlock.position.set(x + 0.5, y + 0.5, z + 0.5);
+  const fill = new THREE.Mesh(
+    new THREE.BoxGeometry(0.96, 0.96, 0.96),
+    new THREE.MeshBasicMaterial({ color: 0x2c2c37, transparent: true, opacity: 0.55 }),
+  );
+  ghostBlock.add(fill);
+  islandRoot.add(ghostBlock);
+}
+
+function splashTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)');
+  g.addColorStop(0.35, 'rgba(226,248,255,0.55)');
+  g.addColorStop(0.7, 'rgba(190,235,245,0.16)');
+  g.addColorStop(1, 'rgba(160,220,240,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+function addTumblingBlocks() {
+  const tex = splashTexture();
+  const pal = [0x23232f, 0x2c2c37, 0x6e6a62, 0xd8c088];
+  const spots = [[24, 0.6, 19, 0.5], [27.5, 1.6, 22.5, 0.9], [30, -0.6, 25, 0.2], [22.5, -1.2, 24.5, 1.3]];
+  spots.forEach(([x, y, z, r], i) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: pal[i % pal.length], roughness: 0.9 }));
+    m.position.set(x, y, z);
+    m.rotation.set(r, r * 1.7, r * 0.6);
+    m.castShadow = true;
+    scene.add(m);
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.62 }));
+    s.position.set(x + 0.4, -1.15 + i * 0.1, z + 0.3);
+    s.scale.set(3.0 - i * 0.3, 3.6 - i * 0.3, 1);
+    s.renderOrder = 4;
+    scene.add(s);
+  });
+}
 if (shotParam) {
   // fixed seeded scenes
   if (shotParam === '1' || shotParam === '2') {
@@ -386,11 +435,17 @@ if (shotParam) {
   }
   if (shotParam === '1') {
     screens.hide();
-    forceTilt(-17.8);
-    placeCrateAt(26, 10);
-    const gh2 = (world.heights && world.heights.get('0,0')) || 8;
-    worldLabels.setGhost('BASALT \u00b7 5 t \u00b7 +2.8\u00b0 LIST', '#FF5A5F', { x: 20.5, y: gh2 + 7, z: 12.5 });
-    worldLabels.setBubble('HRRMMM\u2026', { x: 27, y: 13, z: 0 });
+    forceTilt(17.8);
+    ring.visible = false;
+    beam.visible = false;
+    creature.rotation.y = -1.25;
+    giant.flipperSink.L = -3.4;
+    avatar.group.scale.setScalar(2.0);
+    const gh2 = (world.heights && world.heights.get('8,19')) || 6;
+    worldLabels.setGhost('BASALT \u00b7 5 t \u00b7 +2.8\u00b0 LIST', '#FF7A5F', { x: 12.5, y: gh2 + 8.2, z: 20.5 });
+    addGhostBlock(12, gh2, 20);
+    worldLabels.setBubble('HRRMMM\u2026', { x: -29, y: 12, z: 11 });
+    addTumblingBlocks();
     shotHud = {
       leg: 2, tiltDeg: 17.8, mood: 'RESTLESS',
       diveCountdown: 45, nextDiveInterval: 120,
@@ -404,15 +459,19 @@ if (shotParam) {
       ],
       banner: { text: 'LISTING! +4.2\u00b0', sub: '3 BLOCKS LOST', color: '#FF5A5F', seconds: 99 },
     };
-    camera.position.set(30, 28, 40);
-    camera.lookAt(-2, 8, 0);
+    camera.position.set(-24, 1.5, 52);
+    camera.lookAt(0, 6.5, 0);
+    camera.rotation.z = 0;
     gameState = STATE.PLAYING;
-    player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
+    player.toggleCamera();
+    player.spawnAt(8, ((world.heights && world.heights.get('8,19')) || 6) + 1, 19, Math.PI);
     player.hideGhost();
   }
   if (shotParam === '2') {
     screens.hide();
     forceTilt(-20.5);
+    ring.visible = false;
+    beam.visible = false;
     vignette.style.opacity = '0';
     weightView.set(true, mesher, { tiltX: -0.36, tiltZ: 0.05, comX: 4, comZ: 0 });
     const debris = new THREE.Group();
@@ -426,8 +485,8 @@ if (shotParam) {
       debris.add(m);
     }
     scene.add(debris);
-    camera.position.set(30, 30, 42);
-    camera.lookAt(-2, 6, 0);
+    camera.position.set(34, 11, 46);
+    camera.lookAt(-2, 5, 0);
     shotHud = {
       leg: 3, tiltDeg: 20.5, mood: 'DIVING',
       diveCountdown: 12, nextDiveInterval: 120,
@@ -667,7 +726,7 @@ function loop(now) {
   frame++;
 
   // creature animation (breathing, blink, head-turn, paddle, dive lift)
-  giant.update(t, dt, { seaLevel: tide.seaLevel, mood: creatureMood.mood });
+  giant.update(t, dt, { seaLevel: tide.seaLevel, mood: creatureMood.mood, roll: islandRoot.rotation.x, rollZ: islandRoot.rotation.z, headLift: shotParam === '1' ? 7.0 : 0 });
 
   if (gameState === STATE.PLAYING) {
     const td = tide.update(dt);
@@ -868,11 +927,13 @@ function loop(now) {
       }
     }
     if (shotParam === '1') {
-      camera.position.set(30, 28, 40);
-      camera.lookAt(-2, 8, 0);
+      islandRoot.rotation.z = 0.08;
+      camera.position.set(-24, 1.5, 52);
+      camera.lookAt(0, 6.5, 0);
+      avatar.update(dt, { pos: player.position, yaw: Math.PI, mining: true, visible: true });
     } else if (shotParam === '2') {
-      camera.position.set(30, 30, 42);
-      camera.lookAt(-2, 6, 0);
+      camera.position.set(34, 11, 46);
+      camera.lookAt(-2, 5, 0);
     } else if (shotParam === '3') {
       camera.position.set(46, 18, 34);
       camera.lookAt(0, 6, 0);
