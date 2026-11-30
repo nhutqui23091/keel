@@ -1,57 +1,63 @@
-// Sky, sun and light rig for KEEL.
-// A painted gradient dome (tone-mapping free so the art-bible colours stay exact),
-// a large low sun with a soft halo, drifting voxel cloud slabs, a warm key light
-// with soft shadows and a cool sky fill.
+// Sky and light: a painted dome with a crisp horizon, deep violet overhead into
+// warm orange and gold at the line, a low golden sun, drifting cloud slabs and a
+// warm key light with a teal fill. Pink and rose live only above the horizon.
 import * as THREE from '../../vendor/three.module.min.js';
 
-const SUN_DIR = new THREE.Vector3(0.72, 0.2, -0.66).normalize();
+const SUN_DIR = new THREE.Vector3(0.886, 0.10, -0.463).normalize();
+const HORIZON = 256;
 
 function skyTexture() {
   const c = document.createElement('canvas');
   c.width = 1024; c.height = 512;
   const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, 512);
-  g.addColorStop(0.0, '#241a41');
-  g.addColorStop(0.26, '#3b2358');
-  g.addColorStop(0.44, '#7c3d6e');
-  g.addColorStop(0.58, '#c25f7e');
-  g.addColorStop(0.69, '#e8897c');
-  g.addColorStop(0.78, '#FF9E5E');
-  g.addColorStop(0.86, '#f7b877');
-  g.addColorStop(1.0, '#2b4a58');
+  g.addColorStop(0.00, '#150F2B');
+  g.addColorStop(0.16, '#211840');
+  g.addColorStop(0.30, '#2A1F46');
+  g.addColorStop(0.40, '#362A4E');
+  g.addColorStop(0.455, '#573D52');
+  g.addColorStop(0.478, '#AE5A45');
+  g.addColorStop(0.492, '#EE8A4A');
+  g.addColorStop(0.499, '#FFB45F');
+  g.addColorStop(0.500, '#FFD08A');
+  g.addColorStop(0.504, '#2E5560');
+  g.addColorStop(0.62, '#0E3B4F');
+  g.addColorStop(1.00, '#08222D');
   x.fillStyle = g; x.fillRect(0, 0, 1024, 512);
 
-  // the sun low on the horizon, with a wide warm halo
-  const sx = 690, sy = 355;
-  const halo = x.createRadialGradient(sx, sy, 0, sx, sy, 330);
+  // sun + halo, clipped so none of the warmth spills below the horizon
+  x.save();
+  x.beginPath(); x.rect(0, 0, 1024, HORIZON + 2); x.clip();
+  const sx = 690, sy = 250;
+  const halo = x.createRadialGradient(sx, sy, 0, sx, sy, 320);
   halo.addColorStop(0, 'rgba(255,240,196,0.95)');
-  halo.addColorStop(0.06, 'rgba(255,226,160,0.8)');
-  halo.addColorStop(0.22, 'rgba(255,170,110,0.34)');
-  halo.addColorStop(0.55, 'rgba(255,140,100,0.12)');
+  halo.addColorStop(0.06, 'rgba(255,226,160,0.78)');
+  halo.addColorStop(0.20, 'rgba(255,170,110,0.32)');
+  halo.addColorStop(0.52, 'rgba(255,140,100,0.10)');
   halo.addColorStop(1, 'rgba(255,120,90,0)');
-  x.fillStyle = halo; x.fillRect(0, 0, 1024, 512);
-  const disc = x.createRadialGradient(sx, sy, 0, sx, sy, 46);
+  x.fillStyle = halo; x.fillRect(0, 0, 1024, HORIZON + 2);
+  const disc = x.createRadialGradient(sx, sy, 0, sx, sy, 42);
   disc.addColorStop(0, '#FFFDF2');
   disc.addColorStop(0.55, '#FFEFC0');
   disc.addColorStop(1, 'rgba(255,220,150,0)');
   x.fillStyle = disc;
-  x.beginPath(); x.arc(sx, sy, 46, 0, Math.PI * 2); x.fill();
+  x.beginPath(); x.arc(sx, sy, 42, 0, Math.PI * 2); x.fill();
 
-  // thin stratus streaks catching the last light
+  // thin warm stratus catching the last light
   for (let i = 0; i < 22; i++) {
-    const y = 210 + Math.random() * 210;
+    const y = 150 + Math.random() * 100;
     const w = 90 + Math.random() * 320;
     const h = 2 + Math.random() * 7;
-    const px = Math.random() * 1024;
-    x.fillStyle = `rgba(${255},${190 + Math.random() * 40 | 0},${170 + Math.random() * 50 | 0},${0.05 + Math.random() * 0.13})`;
-    x.beginPath(); x.ellipse(px, y, w, h, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = `rgba(255,${190 + Math.random() * 40 | 0},${165 + Math.random() * 45 | 0},${0.05 + Math.random() * 0.13})`;
+    x.beginPath(); x.ellipse(Math.random() * 1024, y, w, h, 0, 0, Math.PI * 2); x.fill();
   }
   // stars high up
-  for (let i = 0; i < 90; i++) {
-    const y = Math.random() * 120;
+  for (let i = 0; i < 80; i++) {
     x.fillStyle = `rgba(255,255,255,${0.05 + Math.random() * 0.25})`;
-    x.fillRect(Math.random() * 1024, y, 1, 1);
+    x.fillRect(Math.random() * 1024, Math.random() * 100, 1, 1);
   }
+  x.restore();
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.magFilter = THREE.LinearFilter;
@@ -85,8 +91,8 @@ function cloudTexture() {
     const r = 9 + Math.random() * 16;
     const g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
     const warm = 236 + Math.random() * 19 | 0;
-    g.addColorStop(0, `rgba(${warm},${216 + Math.random() * 24 | 0},${224},0.5)`);
-    g.addColorStop(1, 'rgba(240,200,220,0)');
+    g.addColorStop(0, `rgba(${warm},${208 + Math.random() * 24 | 0},${178},0.5)`);
+    g.addColorStop(1, 'rgba(255,200,160,0)');
     x.fillStyle = g;
     x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill();
   }
@@ -97,13 +103,12 @@ function cloudTexture() {
 
 export function createSkyAndLight(scene, renderer) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.45;
+  renderer.toneMappingExposure = 1.22;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  const horizon = new THREE.Color(0xd9668b);
-  scene.fog = new THREE.FogExp2(horizon.getHex(), 0.0034);
+  // warm horizon haze; the sea shader fades into this same colour
+  scene.fog = new THREE.FogExp2(0xF0A068, 0.0026);
 
-  // ---- dome -------------------------------------------------------------
   const domeMat = new THREE.MeshBasicMaterial({
     map: skyTexture(), side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
   });
@@ -113,23 +118,21 @@ export function createSkyAndLight(scene, renderer) {
   scene.add(dome);
   scene.background = null;
 
-  // ---- sun disc + halo --------------------------------------------------
   const sunTex = sunTexture();
   const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({
     map: sunTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true,
-    transparent: true, opacity: 0.95, fog: false, toneMapped: false,
+    transparent: true, opacity: 0.9, fog: false, toneMapped: false,
   }));
-  sunSprite.scale.set(120, 120, 1);
+  sunSprite.scale.set(110, 110, 1);
   scene.add(sunSprite);
   const sunCore = new THREE.Sprite(new THREE.SpriteMaterial({
     map: sunTex, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: true,
     transparent: true, opacity: 1, fog: false, toneMapped: false,
   }));
-  sunCore.scale.set(38, 38, 1);
+  sunCore.scale.set(34, 34, 1);
   scene.add(sunCore);
 
-  // ---- lights -----------------------------------------------------------
-  const key = new THREE.DirectionalLight(0xffd9a8, 3.0);
+  const key = new THREE.DirectionalLight(0xffd9a8, 2.8);
   key.position.copy(SUN_DIR).multiplyScalar(120);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -141,25 +144,29 @@ export function createSkyAndLight(scene, renderer) {
   scene.add(key);
   scene.add(key.target);
 
-  const fill = new THREE.HemisphereLight(0xa9c8ff, 0x203a44, 1.05);
+  const fill = new THREE.HemisphereLight(0x9cc4dc, 0x23464e, 1.25);
   scene.add(fill);
 
-  const rim = new THREE.DirectionalLight(0x6fd0ff, 0.7);
+  // soft warm fill from the camera side so the island is not a black backlit lump
+  const front = new THREE.DirectionalLight(0xffcf9e, 0.85);
+  front.position.set(-40, 34, 90);
+  scene.add(front);
+
+  const rim = new THREE.DirectionalLight(0x6fd0ff, 0.55);
   rim.position.set(-70, 30, 90);
   scene.add(rim);
 
   // warm bounce from the water back onto the island's underside
-  const bounce = new THREE.DirectionalLight(0xff9e5e, 0.35);
+  const bounce = new THREE.DirectionalLight(0xff9e5e, 0.32);
   bounce.position.set(10, -40, -30);
   scene.add(bounce);
 
-  // ---- clouds -----------------------------------------------------------
   const cloudMat = new THREE.MeshBasicMaterial({
-    map: cloudTexture(), transparent: true, opacity: 0.55, depthWrite: false, fog: false, toneMapped: false,
+    map: cloudTexture(), transparent: true, opacity: 0.15, depthWrite: false, fog: false, toneMapped: false,
   });
   const clouds = [];
   const cloudGeo = new THREE.PlaneGeometry(58, 22);
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 7; i++) {
     const m = new THREE.Mesh(cloudGeo, cloudMat.clone());
     const a = (i / 10) * Math.PI * 2 + Math.random();
     const dist = 170 + Math.random() * 70;
@@ -190,7 +197,6 @@ export function createSkyAndLight(scene, renderer) {
         c.position.z = Math.sin(a) * c.userData.radius;
         c.lookAt(0, c.position.y * 0.5, 0);
       }
-      // shadow box follows the island so soft shadows stay sharp
       key.position.copy(SUN_DIR).multiplyScalar(110);
       key.target.position.set(0, 4, 0);
       key.target.updateMatrixWorld();

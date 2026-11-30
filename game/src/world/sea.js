@@ -1,6 +1,6 @@
-// The sea: one large shader plane (deep teal far, bright near the island),
-// sun glints, soft moving wave shading, translucency near the island and a thin
-// foam ribbon built from the actual shoreline of the generated island.
+// The sea: one far-reaching shader plane (deep teal far, bright teal near,
+// turquoise on the shelf), an orange sun-glint path toward the low sun, and a
+// foam ribbon built from the real shoreline of the island.
 import * as THREE from '../../vendor/three.module.min.js';
 
 const VERT = /* glsl */`
@@ -33,10 +33,10 @@ void main() {
 const FRAG = /* glsl */`
 uniform float uTime;
 uniform vec3 uDeep;
+uniform vec3 uNear;
 uniform vec3 uShallow;
-uniform vec3 uSky;
+uniform vec3 uGlint;
 uniform vec3 uSunDir;
-uniform vec3 uSunColor;
 uniform vec3 uFogColor;
 uniform float uFogDensity;
 uniform float uSeaLevel;
@@ -50,40 +50,50 @@ float hash(vec2 p) {
 void main() {
   vec3 n = normalize(vN);
   vec3 viewDir = normalize(cameraPosition - vW);
-  float islandDist = length(vW.xz);
+  float dIsl = length(vW.xz);
+  float dist = length(vW.xz - cameraPosition.xz);
 
-  // deep water far out, bright teal on the shelf around the island
-  float shelf = 1.0 - smoothstep(24.0, 120.0, islandDist);
-  vec3 col = mix(uDeep, uShallow, shelf * 0.85);
+  // water body: turquoise shallows at the shore, bright teal near, deep far
+  float shallowMix = 1.0 - smoothstep(18.0, 36.0, dIsl);
+  float nearMix = 1.0 - smoothstep(28.0, 120.0, dIsl);
+  vec3 col = mix(uDeep, uNear, nearMix);
+  col = mix(col, uShallow, shallowMix * 0.88);
 
-  // sky reflection by fresnel, kept teal so the water never turns into a desert
+  // sky sheen on the swell, kept teal so the water never turns pink
   float fres = pow(1.0 - clamp(dot(n, viewDir), 0.0, 1.0), 4.0);
-  col = mix(col, mix(uShallow, uSky, 0.38), fres * 0.40);
-  col += vec3(0.02, 0.07, 0.08) * (1.0 - shelf);
+  col = mix(col, mix(uNear, uShallow, 0.45), fres * 0.34);
 
-  // sun glints: broad sheen plus a fine sparkle field
+  // orange glint path: a wide sparkling lane from the viewer toward the sun
+  vec2 toFrag = normalize(vW.xz - cameraPosition.xz);
+  vec2 sunAz = normalize(uSunDir.xz);
+  float toward = max(dot(toFrag, sunAz), 0.0);
+  float path = pow(toward, 22.0);
+  float reach = smoothstep(4.0, 28.0, dist) * (1.0 - smoothstep(190.0, 460.0, dist));
+  float wob = 0.55 + 0.45 * sin(vW.x * 0.55 + uTime * 1.4) * sin(vW.z * 0.38 - uTime * 1.1);
+  col = mix(col, uGlint, clamp(path * reach * (0.55 + 0.45 * wob), 0.0, 0.9));
+
+  // specular + sparkles on the lane
   vec3 refl = reflect(-normalize(uSunDir), n);
-  float spec = pow(max(dot(refl, viewDir), 0.0), 120.0);
-  col += uSunColor * spec * 1.4;
-  vec2 cell = floor(vW.xz * 2.2 + vec2(uTime * 0.35, -uTime * 0.22));
-  float spark = step(0.993, hash(cell)) * (0.5 + 0.5 * sin(uTime * 3.0 + hash(cell + 7.0) * 30.0));
-  col += uSunColor * spark * (0.25 + 0.55 * shelf) * (0.35 + fres) * 1.3;
+  float spec = pow(max(dot(refl, viewDir), 0.0), 90.0);
+  col += uGlint * spec * 1.6;
+  vec2 cell = floor(vW.xz * 2.4 + vec2(uTime * 0.4, -uTime * 0.3));
+  float spark = step(0.988, hash(cell)) * (0.5 + 0.5 * sin(uTime * 3.0 + hash(cell + 7.0) * 30.0));
+  col += uGlint * spark * (0.30 + path * 1.9) * (0.4 + fres);
 
-  // crest lightening so the swell reads without a normal map
-  col += vec3(0.16, 0.32, 0.30) * smoothstep(0.16, 0.5, vWave) * 0.55;
+  // crests read without a normal map
+  col += vec3(0.10, 0.26, 0.26) * smoothstep(0.16, 0.5, vWave) * 0.5;
 
   // thin foam lace just off the shoreline
-  float lace = smoothstep(30.5, 26.5, islandDist) * smoothstep(21.0, 25.0, islandDist);
+  float lace = smoothstep(30.5, 26.5, dIsl) * smoothstep(21.0, 25.0, dIsl);
   float laceNoise = hash(floor(vW.xz * 3.0) + floor(uTime * 0.6));
   col = mix(col, vec3(0.94, 0.98, 1.0), lace * (0.25 + 0.45 * laceNoise));
 
-  // translucent near the island so the giant under the surface shows through
-  float alpha = mix(0.55, 0.94, smoothstep(26.0, 66.0, islandDist));
+  // clear near the island so the giant under the surface shows through
+  float alpha = mix(0.62, 0.96, smoothstep(26.0, 72.0, dIsl));
 
-  // fade into the horizon colour so the plane edge disappears
-  float d = length(cameraPosition - vW);
-  float fog = 1.0 - exp(-pow(uFogDensity * d, 2.0));
-  col = mix(col, uFogColor, clamp(fog, 0.0, 1.0));
+  // warm haze only at the far horizon, where it meets the golden sky
+  float fog = 1.0 - exp(-pow(uFogDensity * dist, 2.0));
+  col = mix(col, uFogColor, clamp(fog, 0.0, 0.92));
 
   gl_FragColor = vec4(col, alpha);
 }`;
@@ -130,22 +140,24 @@ function shorelineRibbon(world, seaLevel) {
 }
 
 export function createSea({ scene, world, seaLevel = -2, islandRadius = 28 }) {
-  const geo = new THREE.PlaneGeometry(760, 760, 150, 150);
+  const geo = new THREE.PlaneGeometry(1600, 1600, 160, 160);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
+    toneMapped: false,
     uniforms: {
       uTime: { value: 0 },
       uTide: { value: 0 },
       uSeaLevel: { value: seaLevel },
       uDeep: { value: new THREE.Color(0x0E3B4F) },
-      uShallow: { value: new THREE.Color(0x1F7A84) },
-      uSky: { value: new THREE.Color(0xB98C9A) },
-      uSunDir: { value: new THREE.Vector3(0.72, 0.2, -0.66).normalize() },
-      uSunColor: { value: new THREE.Color(0xFFD9A0) },
-      uFogColor: { value: new THREE.Color(0xD9668B) },
-      uFogDensity: { value: 0.0032 },
+      uNear: { value: new THREE.Color(0x1F7A84) },
+      // stays true to the art bible: the ACES curve crushed the teal to navy
+      uShallow: { value: new THREE.Color(0x4FD1C5) },
+      uGlint: { value: new THREE.Color(0xFFA24A) },
+      uSunDir: { value: new THREE.Vector3(0.886, 0.10, -0.463).normalize() },
+      uFogColor: { value: new THREE.Color(0xF0A068) },
+      uFogDensity: { value: 0.0026 },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
@@ -163,7 +175,7 @@ export function createSea({ scene, world, seaLevel = -2, islandRadius = 28 }) {
   return {
     mesh, material: mat, foam,
     get level() { return mesh.position.y; },
-    setLevel(y) { mesh.position.y = y; foam.position.y = 0; },
+    setLevel(y) { mesh.position.y = y; },
     update(t, dt, { seaLevel: level, diving = false, underwater = false } = {}) {
       mat.uniforms.uTime.value = t;
       mat.uniforms.uTide.value = diving ? 1 : 0;

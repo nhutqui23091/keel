@@ -30,7 +30,7 @@ function noiseFill(ctx, ox, pal, rnd) {
 }
 
 // ---- per-block painters ---------------------------------------------------
-const BASALT = ['#1b1b23', '#23232c', '#2c2c37', '#17171d', '#363643'];
+const BASALT = ['#25252f', '#2b2b36', '#33333f', '#212129', '#393945'];
 const STONE_B = ['#6e6a62', '#7c786f', '#8a867c', '#5f5b54', '#96918a'];
 const WOOD = ['#6b4423', '#7c5129', '#5a3719', '#8a5c30', '#4a2c12'];
 const SOIL = ['#5a3a1b', '#4d3016', '#674224', '#734a28'];
@@ -54,12 +54,11 @@ function paintBasalt(ctx, ox, top, rnd) {
         const p = s / 5;
         const x = Math.round(cx + Math.cos(a + (b - a) * p) * 4.6);
         const y = Math.round(cy + Math.sin(a + (b - a) * p) * 4.6);
-        if (x >= 0 && x < TILE && y >= 0 && y < TILE) dot(ctx, ox, x, y, '#0e0e13');
+        if (x >= 0 && x < TILE && y >= 0 && y < TILE) dot(ctx, ox, x, y, '#1a1a22');
       }
     }
   }
-  speckle(ctx, ox, ['#4a4a5a', '#3c3c4a'], rnd, 6);
-  box(ctx, ox, 0, 0, 1, 1, '#0f0f14');
+  speckle(ctx, ox, ['#44445a', '#3a3a48'], rnd, 5);
 }
 
 function paintStone(ctx, ox, top, rnd) {
@@ -71,18 +70,17 @@ function paintStone(ctx, ox, top, rnd) {
       box(ctx, ox, x, y + 2, 3, 1, '#585349');
     }
   } else {
+    // calm horizontal strata: no vertical joints, so stacked faces never stripe
     noiseFill(ctx, ox, STONE_B, rnd);
     for (let row = 0; row < 3; row++) {
       const y = row * 5 + (row ? 1 : 0);
-      box(ctx, ox, 0, y, TILE, 1, '#4a463f');
-      const off = row % 2 ? 4 : 0;
-      for (let jx = off; jx < TILE; jx += 7) {
-        box(ctx, ox, jx, y + 1, 1, 4, '#4a463f');
-        box(ctx, ox, jx + 1, y + 1, 5, 1, '#96918a');
+      for (let x = 0; x < TILE; x++) {
+        if (rnd() < 0.72) dot(ctx, ox, x, y, '#565149');
+        if (rnd() < 0.28) dot(ctx, ox, x, y + 1, '#8d8981');
       }
     }
   }
-  speckle(ctx, ox, ['#a29d94', '#57534b'], rnd, 8);
+  speckle(ctx, ox, ['#9a958c', '#615d55'], rnd, 6);
 }
 
 function paintWood(ctx, ox, top, rnd) {
@@ -299,7 +297,7 @@ export function buildBlockAtlas() {
       ctx.restore();
 
       // soft top/bottom seam only: side seams turn stacked faces into stripes
-      ctx.fillStyle = 'rgba(0,0,0,0.16)';
+      ctx.fillStyle = 'rgba(0,0,0,0.10)';
       ctx.fillRect(ox, 0, TILE, 1);
       ctx.fillRect(ox, TILE - 1, TILE, 1);
 

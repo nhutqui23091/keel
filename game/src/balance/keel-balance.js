@@ -166,6 +166,8 @@ export function getTiltSensitivity() { return tiltSensitivity; }
 export function forceTilt(deg) {
   debugTiltX = (deg || 20) * Math.PI / 180;
   debugTiltZ = 0;
+  tiltX = debugTiltX; tiltZ = 0;
+  velX = 0; velZ = 0;
 }
 
 export function clearDebugTilt() {
