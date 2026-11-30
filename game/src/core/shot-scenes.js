@@ -172,7 +172,7 @@ function coverScene(ctx) {
   if (ctx.clearWave) ctx.clearWave();
 
   // keeper stands on the low port edge, inboard of the ghost block
-  const kx = 6, kz = 24;
+  const kx = 17, kz = 9;
   const kh = world.heights.get(`${kx},${kz}`) || 6;
   player.spawnAt(kx + 0.5, kh + 1, kz + 0.5, 2.6);
 
@@ -186,7 +186,7 @@ function coverScene(ctx) {
   mesher.buildAll();
 
   // the ghost: the cell the keeper would place into next
-  const gx = 8, gz = 25;
+  const gx = 18, gz = 11;
   const gy = world.heights.get(`${gx},${gz}`) || 6;
   const ghost = ghostBlock(ctx, gx, gy, gz);
 
