@@ -31,7 +31,7 @@ export function createChunkMesher(world) {
     roughness: 0.85, metalness: 0.05, vertexColors: true,
   });
   // flat material used by WEIGHT VIEW so the tint is not muddied by the atlas
-  const weightMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const weightMat = new THREE.MeshStandardMaterial({ map: tex, vertexColors: true, roughness: 0.85, metalness: 0.0, emissive: 0x1a1016, emissiveIntensity: 0.5 });
 
   const chunks = new Map();
   const group = new THREE.Group();
@@ -137,7 +137,7 @@ export function createChunkMesher(world) {
               const ao = aoAt(x, y, z, face.dir, face.corners[i]);
               const faceShade = FACE_SHADE[face.dir.join(',')];
               const sh = cf * ao * faceShade * faceJitter(x, y, z);
-              if (wt) colors.push(wt[0] * (0.5 + 0.5 * ao * faceShade), wt[1] * (0.5 + 0.5 * ao * faceShade), wt[2] * (0.5 + 0.5 * ao * faceShade));
+              if (wt) { const k = 0.5 + 0.5 * ao * faceShade; colors.push(Math.min(2, wt[0] * 2.1 * k), Math.min(2, wt[1] * 2.1 * k), Math.min(2, wt[2] * 2.1 * k)); }
               else colors.push(sh, sh, sh);
             }
             indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);

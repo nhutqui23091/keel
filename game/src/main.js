@@ -105,6 +105,13 @@ const capsizePanel = document.createElement('div');
 capsizePanel.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:flex-end;flex-direction:column;padding-bottom:8vh;background:rgba(0,0,0,0.38);z-index:11;pointer-events:none;text-align:center;';
 capsizePanel.innerHTML = '<div style="font:900 104px/1 var(--font);letter-spacing:2px;color:#ff3b3b;text-shadow:0 0 6px #000,0 4px 14px #000;-webkit-text-stroke:3px #10161d;">CAPSIZED</div><div id="capsize-stats" style="font:700 22px/1.5 var(--font);color:#fff;text-shadow:0 2px 4px #000;margin-top:14px;"></div><div style="font:800 16px/1 var(--font);letter-spacing:.14em;color:#ffc857;margin-top:18px;">PRESS R TO RESTART</div>';
 document.body.appendChild(capsizePanel);
+const capsizeCSS = document.createElement('style');
+capsizeCSS.textContent = `#capsize-stats .breakdown{background:rgba(9,14,22,0.92);border:1px solid rgba(255,255,255,0.16);box-shadow:0 20px 48px rgba(0,0,0,0.55);font-size:18px;border-radius:14px;}
+#capsize-stats .badge{font-size:13px;padding:7px 12px;letter-spacing:.04em;}
+#capsize-stats .end-line{font-size:19px;}
+#capsize-panel-title{}
+`;
+document.head.appendChild(capsizeCSS);
 banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);color:#fff;font:900 56px/1.05 sans-serif;text-shadow:0 0 6px #000,0 0 6px #000,2px 2px 10px #000;-webkit-text-stroke:2px #000;z-index:8;pointer-events:none;display:none;text-align:center;letter-spacing:2px;';
 document.body.appendChild(banner);
 
@@ -152,7 +159,7 @@ const avatar = createAvatar({ parent: islandRoot });
 const shipwright = createShipwright({ islandRoot });
 shipwright.onBuy(({ id, owned }) => {
   if (id !== 'stormlamp') setTiltSensitivity(1 - 0.07 * (owned - (shipwright.bought.has('stormlamp') ? 1 : 0)));
-  hud.banner.show('RIGGED ⚙', id === 'stormlamp' ? 'STORM LAMP RAISED' : 'THE KEEL BITES BACK', 3, '#FFC857');
+  hud.banner.show('RIGGED', id === 'stormlamp' ? 'STORM LAMP RAISED' : 'THE KEEL BITES BACK', 3, '#FFC857');
   audio.chime();
 });
 const creature = giant.group;

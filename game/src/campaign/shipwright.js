@@ -21,7 +21,7 @@ export function createShipwright({ islandRoot }) {
   root.innerHTML = `
     <div style="display:flex;align-items:baseline;justify-content:space-between;">
       <div class="keel-label" style="margin:0;">SHIPWRIGHT</div>
-      <div data-brass style="font:800 20px/1 var(--font);color:#FFC857;">0 ⚙</div>
+      <div data-brass style="font:800 20px/1 var(--font);color:#FFC857;">0 BRASS</div>
     </div>
     <div data-rows style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
     <div style="font:600 11px/1.4 var(--font);color:rgba(242,245,248,0.55);margin-top:8px;">B · CLOSE · SALVAGE CRATES FOR BRASS</div>
@@ -100,11 +100,11 @@ export function createShipwright({ islandRoot }) {
       return `<button data-id="${up.id}" disabled style="font:800 11px/1 var(--font);letter-spacing:.08em;color:#5BE39B;background:rgba(91,227,155,0.14);border:1px solid rgba(91,227,155,0.5);border-radius:8px;padding:7px 10px;">OWNED</button>`;
     }
     const can = brass >= up.cost;
-    return `<button data-id="${up.id}" ${can ? '' : 'disabled'} style="font:800 11px/1 var(--font);letter-spacing:.08em;color:${can ? '#10161d' : 'rgba(242,245,248,0.4)'};background:${can ? '#FFC857' : 'rgba(255,255,255,0.08)'};border:1px solid ${can ? '#FFC857' : 'rgba(255,255,255,0.14)'};border-radius:8px;padding:7px 10px;cursor:${can ? 'pointer' : 'default'};">⚙ ${up.cost}</button>`;
+    return `<button data-id="${up.id}" ${can ? '' : 'disabled'} style="font:800 11px/1 var(--font);letter-spacing:.08em;color:${can ? '#10161d' : 'rgba(242,245,248,0.4)'};background:${can ? '#FFC857' : 'rgba(255,255,255,0.08)'};border:1px solid ${can ? '#FFC857' : 'rgba(255,255,255,0.14)'};border-radius:8px;padding:7px 10px;cursor:${can ? 'pointer' : 'default'};">BUY ${up.cost}</button>`;
   }
 
   function render() {
-    brassEl.textContent = `${Math.floor(brass)} ⚙`;
+    brassEl.textContent = `${Math.floor(brass)} BRASS`;
     rowsEl.innerHTML = UPGRADES.map((up) => `
       <div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(255,255,255,0.08);">
         <div style="flex:1;min-width:0;">

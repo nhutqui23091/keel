@@ -7,7 +7,7 @@ export function createAvatar({ parent }) {
   const group = new THREE.Group();
   group.name = 'keeper';
 
-  const coat = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.9 });
+  const coat = new THREE.MeshStandardMaterial({ color: 0x7a5533, roughness: 0.9, emissive: 0x1e1409 });
   const coatDark = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.95 });
   const skin = new THREE.MeshStandardMaterial({ color: 0xe0b088, roughness: 0.8 });
   const boot = new THREE.MeshStandardMaterial({ color: 0x2a2320, roughness: 0.95 });
@@ -47,6 +47,10 @@ export function createAvatar({ parent }) {
   const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.2), coatDark);
   pack.position.set(0, 1.02, -0.3);
   group.add(pack);
+  // soft warm fill so the keeper never silhouettes into a black blob at dusk
+  const fill = new THREE.PointLight(0xffd9a0, 1.3, 3.6, 2);
+  fill.position.set(0, 1.15, -0.28);
+  group.add(fill);
 
   // arms (pivot at shoulder)
   const armL = new THREE.Group(); armL.position.set(-0.4, 1.24, 0);
