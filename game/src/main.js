@@ -384,6 +384,16 @@ const player = createPlayerControls({
   getTargetHeight: () => tide.seaLevel + 24,
   onWin: () => { if (gameState === STATE.PLAYING) winGame(); },
   showClickHint: !shotParam,
+  onWashedAshore: () => {
+    score = Math.max(0, score - 20);
+    updateScoreUI();
+    showPopup('-20 WASHED ASHORE');
+    audio.splash();
+    const p = islandRoot.localToWorld(player.position.clone());
+    waveRing.position.set(p.x, tide.seaLevel + 0.2, p.z);
+    waveRing.scale.set(2, 2, 2);
+    waveMat.opacity = 0.9;
+  },
   onMine: (type, mx, my, mz) => {
     audio.tock();
     score += 2;

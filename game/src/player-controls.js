@@ -16,7 +16,7 @@ const HZ = PLAYER_W / 2 - 0.001;
 const HY = PLAYER_H / 2 - 0.001;
 const EPS = 0.001;
 
-export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, getSeaLevel, getTargetHeight, onWin, onMine, onPlace, showClickHint = true }) {
+export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, getSeaLevel, getTargetHeight, onWin, onMine, onPlace, onWashedAshore, showClickHint = true }) {
   const keys = new Set();
   let locked = false;
   let yaw = 0, pitch = 0;
@@ -24,6 +24,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   const velocity = new THREE.Vector3(); // local space
   const prevPosition = position.clone();
   let eyeYOffset = 0;
+  let waterTimer = 0;
   function spawnAt(x, y, z, yawVal) {
     position.set(x, y, z);
     prevPosition.copy(position);
@@ -33,9 +34,11 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     onGround = true;
     accumulator = 0;
     eyeYOffset = 0;
+    waterTimer = 0;
   }
   let onGround = true;
   let inWater = false;
+  let uiVisible = true;
 
   const inventory = new Array(HOTBAR_BLOCKS.length).fill(0);
   inventory[0] = 12; inventory[1] = 12; inventory[2] = 12; inventory[3] = 12; inventory[4] = 4; inventory[6] = 3;
@@ -190,6 +193,11 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   const ghost = document.createElement('div');
   ghost.style.cssText = 'position:fixed;left:50%;top:50%;margin:-28px 0 0 14px;font:12px monospace;pointer-events:none;z-index:7;text-shadow:0 1px 2px #000;';
   document.body.appendChild(ghost);
+
+  const waterHint = document.createElement('div');
+  waterHint.textContent = 'SPACE swim up / climb';
+  waterHint.style.cssText = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);padding:7px 14px;border-radius:9px;background:rgba(8,16,28,0.78);border:1px solid rgba(159,214,255,0.6);color:#dff4ff;font:700 14px monospace;text-shadow:0 1px 2px #000;pointer-events:none;z-index:7;display:none;';
+  document.body.appendChild(waterHint);
 
   const hotbar = document.createElement('div');
   hotbar.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:8px;background:rgba(0,0,0,0.45);border-radius:8px;z-index:6;pointer-events:none;';
@@ -465,11 +473,44 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     velocity.set(0, 0, 0);
     onGround = true;
     eyeYOffset = 0;
+    waterTimer = 0;
     for (let i = 0; i < HOTBAR_BLOCKS.length; i++) inventory[i] = Math.floor(inventory[i] * 0.8);
     updateHotbar();
   }
 
+  function washAshore() {
+    let best = null, bestD = Infinity;
+    const sea = getSeaLevel();
+    if (world.heights) {
+      for (const [k, h] of world.heights) {
+        if (h < sea + 2) continue;
+        const [bx, bz] = k.split(',').map(Number);
+        if (!isSolid(world.blocks.get(`${bx},${h - 1},${bz}`))) continue;
+        const d = Math.hypot(bx + 0.5 - position.x, bz + 0.5 - position.z);
+        if (d < bestD) { bestD = d; best = { bx, bz, h }; }
+      }
+    }
+    if (best) position.set(best.bx + 0.5, best.h + 2, best.bz + 0.5);
+    else respawn();
+    prevPosition.copy(position);
+    velocity.set(0, 0, 0);
+    onGround = true;
+    inWater = false;
+    waterTimer = 0;
+    eyeYOffset = 0;
+    if (onWashedAshore) onWashedAshore();
+  }
+
   let accumulator = 0;
+
+  const wallProbe = new THREE.Vector3();
+  function touchingWall() {
+    for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
+      wallProbe.set(position.x + dx * (HX + 0.2), position.y, position.z + dz * (HZ + 0.2));
+      if (collides(wallProbe)) return true;
+    }
+    return false;
+  }
 
   function step(dt) {
     prevPosition.copy(position);
@@ -483,7 +524,13 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     if (keys.has('KeyA')) move.sub(right);
     if (move.lengthSq() > 0) move.normalize();
 
-    inWater = position.y < seaLevel + 1.0;
+    if (!inWater && position.y < seaLevel + 0.9) inWater = true;
+    // Holding Space against a cliff keeps the swimmer in the water while they
+    // climb; on dry land this is false, so the hint and wash timer stay off.
+    const wall = inWater && touchingWall();
+    const climbing = wall && keys.has('Space') && position.y < seaLevel + 12;
+    // Hysteresis keeps a swimmer through the surface unless they are climbing.
+    if (inWater && !climbing && position.y > seaLevel + 1.8) inWater = false;
 
     const sprint = keys.has('ShiftLeft');
     let speed = sprint ? 4.5 * 1.6 : 4.5;
@@ -504,10 +551,19 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     velocity.z = approach(velocity.z, targetZ, dt);
 
     if (inWater) {
-      if (keys.has('Space')) velocity.y += 12 * dt;
-      else if (keys.has('ShiftLeft')) velocity.y -= 12 * dt;
-      else velocity.y *= 0.9;
-      velocity.y = Math.max(-3, Math.min(3, velocity.y));
+      if (climbing) {
+        velocity.y = 4; // climb the cliff face at ~4 blocks/s
+      } else if (keys.has('Space')) {
+        if (position.y < seaLevel + 1.6) velocity.y = Math.min(3, velocity.y + 12 * dt);
+        else velocity.y *= 0.5;
+      } else if (keys.has('ShiftLeft')) {
+        velocity.y -= 12 * dt;
+      } else {
+        // buoyancy band: settle near the surface rather than bobbing out of it
+        velocity.y += (seaLevel + 0.55 - position.y) * 2.2 * dt;
+        velocity.y *= 0.82;
+      }
+      velocity.y = Math.max(-3, Math.min(4, velocity.y));
     } else {
       velocity.y -= 24 * dt;
       if (velocity.y < -40) velocity.y = -40;
@@ -565,6 +621,13 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     const seaLevelNow = getSeaLevel();
     if (position.y < seaLevelNow - 6 && horiz > radius + 6) respawn();
     if (position.y < -40) respawn();
+
+    if (inWater) {
+      waterTimer += dt;
+      if (waterTimer >= 8) { washAshore(); return; }
+    } else {
+      waterTimer = 0;
+    }
   }
 
   // Raycast, outline and ghost preview run once per rendered frame, not per
@@ -658,6 +721,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     updateInteraction(dt);
     updateMineRing();
     updateParticles(dt);
+    waterHint.style.display = (inWater && uiVisible) ? 'block' : 'none';
   }
 
   function spawn(x, y, z, yawVal) { spawnAt(x, y, z, yawVal); }
@@ -668,10 +732,12 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   }
   function refreshHotbar() { updateHotbar(); }
   function setUiVisible(v) {
+    uiVisible = !!v;
     hotbar.style.display = v ? 'flex' : 'none';
     cross.style.display = v ? 'block' : 'none';
     ghost.style.display = 'none';
     mineRing.style.display = 'none';
+    if (!v) waterHint.style.display = 'none';
   }
   let ghostLocked = false;
   function hideGhost() { ghostLocked = true; ghost.style.display = 'none'; }
@@ -692,8 +758,10 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     update, position, velocity, inventory,
     selectedSlot: () => selectedSlot,
     get locked() { return locked; },
+    get inWater() { return inWater; },
+    get waterTimer() { return waterTimer; },
     lockHint, setUiVisible, showGhost, hideGhost, setClickHintEnabled,
-    addInventory, refreshHotbar, spawnAt, spawn,
+    addInventory, refreshHotbar, spawnAt, spawn, washAshore,
     breakBlockAt, placeBlockAt,
   };
   if (typeof window !== 'undefined') window.player = api;
