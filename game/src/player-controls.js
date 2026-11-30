@@ -21,6 +21,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   const keys = new Set();
   let locked = false;
   let yaw = 0, pitch = 0;
+  let camMode = 'first';
   const position = new THREE.Vector3(0, 12, 0); // local space
   const velocity = new THREE.Vector3(); // local space
   const prevPosition = position.clone();
@@ -243,6 +244,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       const i = +e.code.slice(5) - 1;
       if (i >= 0 && i < HOTBAR_BLOCKS.length) { selectedSlot = i; updateHotbar(); }
     }
+    if (e.code === 'KeyV' && !e.repeat) { camMode = camMode === 'first' ? 'third' : 'first'; camSmooth = null; }
     if (e.code === 'KeyF' && !e.repeat && (locked || clickHintEnabled)) {
       placeHeld = true;
       placeBlock();
@@ -679,15 +681,40 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   }
 
   const cameraLocal = new THREE.Vector3();
+  const camRay = new THREE.Raycaster();
+  let camSmooth = null;
   function updateCamera(dt, alpha) {
     eyeYOffset += (0 - eyeYOffset) * (1 - Math.exp(-dt / 0.04));
     if (Math.abs(eyeYOffset) < 0.001) eyeYOffset = 0;
     cameraLocal.copy(prevPosition).lerp(position, alpha);
     islandRoot.updateMatrixWorld(true);
     const worldPos = islandRoot.localToWorld(cameraLocal.clone());
+    camera.rotation.order = 'YXZ';
+    if (camMode === 'third') {
+      const pivot = worldPos.clone(); pivot.y += 1.6 + eyeYOffset;
+      const look = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      pivot.add(look.clone().multiplyScalar(1.5));
+      const back = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+      const goalDir = back.clone().multiplyScalar(5.2).add(new THREE.Vector3(0, 1.5 - pitch * 2.4, 0));
+      const len = goalDir.length(); goalDir.normalize();
+      camRay.set(pivot, goalDir); camRay.far = len + 0.4;
+      const hits = camRay.intersectObject(islandRoot, true);
+      let d = len;
+      for (const h of hits) { if (h.distance > 0.6) { d = Math.max(1.2, h.distance - 0.4); break; } }
+      const goal = pivot.clone().add(goalDir.multiplyScalar(d));
+      const sea = getSeaLevel ? getSeaLevel() : -2;
+      if (goal.y < sea + 0.9) goal.y = sea + 0.9;
+      if (!camSmooth) camSmooth = goal.clone();
+      camSmooth.lerp(goal, 1 - Math.exp(-dt / 0.09));
+      if (camSmooth.y < sea + 0.9) camSmooth.y = sea + 0.9;
+      camera.position.copy(camSmooth);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(pivot);
+      return;
+    }
+    camSmooth = null;
     camera.position.copy(worldPos);
     camera.position.y += 0.7 + eyeYOffset;
-    camera.rotation.order = 'YXZ';
     camera.rotation.y = yaw;
     camera.rotation.x = pitch;
   }
@@ -747,6 +774,11 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     get locked() { return locked; },
     get inWater() { return inWater; },
     get waterTimer() { return waterTimer; },
+    get yaw() { return yaw; },
+    get mining() { return mining; },
+    get cameraMode() { return camMode; },
+    get moving() { return Math.hypot(velocity.x, velocity.z) > 0.5; },
+    toggleCamera() { camMode = camMode === 'first' ? 'third' : 'first'; camSmooth = null; },
     lockHint, setUiVisible, showGhost, hideGhost, setClickHintEnabled,
     addInventory, refreshHotbar, spawnAt, spawn, washAshore,
     breakBlockAt, placeBlockAt,

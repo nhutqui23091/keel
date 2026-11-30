@@ -10,6 +10,7 @@ import { createHud } from './ui/hud.js';
 import { createTitleScreen } from './ui/title-screen.js';
 import { createWeightView } from './ui/weight-view.js';
 import { createWorldLabels } from './ui/world-labels.js';
+import { createAvatar } from './player-avatar.js';
 import { createCreatureMood } from './creature/creature-mood.js';
 import { createBuildOrders } from './campaign/build-orders.js';
 import { LEGS, legName } from './campaign/voyage-route.js';
@@ -143,6 +144,7 @@ scene.add(waveRing);
 
 // creature: the voxel giant that carries the island (shell dome, head, flippers, tail)
 const giant = createGiant({ scene: islandRoot });
+const avatar = createAvatar({ parent: islandRoot });
 const creature = giant.group;
 const creatureBoxes = giant.boxes;
 
@@ -818,6 +820,7 @@ function loop(now) {
 
     islandRoot.updateMatrixWorld(true);
     player.update(dt);
+    avatar.update(dt, { pos: player.position, yaw: player.yaw, mining: player.mining, visible: player.cameraMode === 'third' });
     player.setClickHintEnabled(gameState === STATE.PLAYING);
     for (const g of crateGlows) {
       g.mesh.position.y = g.mesh.userData.baseY + Math.sin(t * 2 + g.mesh.userData.ph) * 0.16;
