@@ -303,11 +303,11 @@ function placeCrateAt(x, z) {
   world.rev = (world.rev || 0) + 1;
   if (mesher && mesher.rebuildAt) mesher.rebuildAt(x, y, z);
   const glow = new THREE.Mesh(
-    new THREE.BoxGeometry(0.62, 0.62, 0.62),
-    new THREE.MeshBasicMaterial({ color: 0xffd27f, transparent: true, opacity: 0.9 }),
+    new THREE.BoxGeometry(1.2, 1.2, 1.2),
+    new THREE.MeshBasicMaterial({ color: 0xffd27f, transparent: true, opacity: 0.85 }),
   );
-  glow.position.set(x + 0.5, y + 1.45, z + 0.5);
-  glow.userData.baseY = y + 1.45;
+  glow.position.set(x + 0.5, y + 2.2, z + 0.5);
+  glow.userData.baseY = y + 2.2;
   glow.userData.ph = Math.random() * 6.28;
   islandRoot.add(glow);
   crateGlows.push({ mesh: glow, key: `${x},${y},${z}` });
