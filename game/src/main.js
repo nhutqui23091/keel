@@ -20,6 +20,7 @@ import { createBuildOrders } from './campaign/build-orders.js';
 import { LEGS, legName } from './campaign/voyage-route.js';
 import { createAudio } from './core/audio-synth.js';
 import { createScreens } from './core/screens.js';
+import { createCapsizeReport } from './ui/capsize-report.js';
 import { createFx } from './world/fx.js';
 
 const canvas = document.getElementById('stage');
@@ -100,18 +101,11 @@ hintBar.style.cssText = 'position:fixed;bottom:118px;left:50%;transform:translat
 hintBar.textContent = 'Every block weighs on the creature. Tilt past 35° and you capsize.';
 document.body.appendChild(hintBar);
 
-// capsize overlay: lightly dimmed, no blur
-const capsizePanel = document.createElement('div');
-capsizePanel.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:flex-end;flex-direction:column;padding-bottom:8vh;background:rgba(0,0,0,0.38);z-index:11;pointer-events:none;text-align:center;';
-capsizePanel.innerHTML = '<div style="font:900 104px/1 var(--font);letter-spacing:2px;color:#ff3b3b;text-shadow:0 0 6px #000,0 4px 14px #000;-webkit-text-stroke:3px #10161d;">CAPSIZED</div><div id="capsize-stats" style="font:700 22px/1.5 var(--font);color:#fff;text-shadow:0 2px 4px #000;margin-top:14px;"></div><div style="font:800 16px/1 var(--font);letter-spacing:.14em;color:#ffc857;margin-top:18px;">PRESS R TO RESTART</div>';
-document.body.appendChild(capsizePanel);
-const capsizeCSS = document.createElement('style');
-capsizeCSS.textContent = `#capsize-stats .breakdown{background:rgba(9,14,22,0.92);border:1px solid rgba(255,255,255,0.16);box-shadow:0 20px 48px rgba(0,0,0,0.55);font-size:18px;border-radius:14px;}
-#capsize-stats .badge{font-size:13px;padding:7px 12px;letter-spacing:.04em;}
-#capsize-stats .end-line{font-size:19px;}
-#capsize-panel-title{}
-`;
-document.head.appendChild(capsizeCSS);
+// the capsize report: a glass card on the left, the rolled island on the right
+const capsizeReport = createCapsizeReport({
+  onRetry: () => restart(),
+  onNewSeed: () => { location.href = location.pathname + '?seed=' + Math.floor(Math.random() * 1e9) + '&difficulty=' + currentDifficulty; },
+});
 banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);color:#fff;font:900 56px/1.05 sans-serif;text-shadow:0 0 6px #000,0 0 6px #000,2px 2px 10px #000;-webkit-text-stroke:2px #000;z-index:8;pointer-events:none;display:none;text-align:center;letter-spacing:2px;';
 document.body.appendChild(banner);
 
@@ -368,6 +362,12 @@ function hideHud() {
   hud.banner.hide();
 }
 let shotHud = null;
+let tiltTrace = [];
+let diveTrace = [];
+let tipTraceIndex = -1;
+let portMass = 0;
+let starMass = 0;
+let diveOver18 = false;
 if (shotParam) window.__dbg = { world, player, avatar, camera, islandRoot, creature, ghost: worldLabels };
 
 // cover props: the ghost block under the keeper's hand and rocks breaking the water
@@ -525,6 +525,18 @@ if (shotParam) {
     currentDifficulty = 'storm';
     earlyLight = true;
     updateScoreUI();
+    // the run's list trace: two dives, then the block that tipped it
+    tiltTrace.length = 0;
+    for (let i = 0; i < 120; i++) {
+      let d = 6 + Math.sin(i * 0.21) * 3 + i * 0.09;
+      if (i >= 24 && i < 40) d += 10 + Math.sin(i * 0.5) * 3;
+      if (i >= 58 && i < 74) d += 15 + Math.sin(i * 0.42) * 3;
+      if (i >= 88) d += 16 + (i - 88) * 0.62;
+      tiltTrace.push(+Math.min(52, Math.max(0, d)).toFixed(1));
+    }
+    diveTrace.length = 0; diveTrace.push(24, 58);
+    tipTraceIndex = 112;
+    portMass = 312; starMass = 241; diveOver18 = true;
     // blocks tumbling off the rolled island
     const debris = new THREE.Group();
     const pal = [0x2a2a32, 0x7a7670, 0x7a5230, 0xd8c088, 0xb8860b, 0xff6b6b, 0x7fff7f];
@@ -544,9 +556,10 @@ if (shotParam) {
     mesher.buildAll();
     world.rev = (world.rev || 0) + 1;
     initWorldTotals(world);
-    camera.position.set(46, 18, 34);
-    camera.lookAt(0, 6, 0);
-    vignette.style.opacity = '0.85';
+    creature.rotation.y = Math.PI / 2;
+    camera.position.set(70, 10, 18);
+    camera.lookAt(-30, 5, 10);
+    vignette.style.opacity = '0.55';
     gameState = STATE.GAMEOVER;
     showCapsizePanel(47);
   }
@@ -584,11 +597,8 @@ let lastSong = 0;
 let shakeAmount = 0;
 let balancedTime = 0;
 let massTimer = 0;
-let portMass = 0;
-let starMass = 0;
 let lanternLit = false;
 let listHeld = false;
-let diveOver18 = false;
 let diveStarted = false;
 let warnLatched = false;
 let lastBubbleMood = '';
@@ -609,15 +619,37 @@ function winGame() {
 }
 
 function showCapsizePanel(seconds) {
-  const stats = document.getElementById('capsize-stats');
-  if (stats) {
-    stats.innerHTML = `<div class="end-line">Max height ${maxH} · Max tilt ${maxTilt.toFixed(1)}° · ${seconds}s</div><div class="end-line" style="font-size:18px;opacity:0.9;">Seed ${seed} · ${DIFFICULTIES[currentDifficulty].name}</div>${breakdownHTML()}`;
-  }
-  capsizePanel.style.display = 'flex';
+  const port = Math.round(portMass) || 312;
+  const star = Math.round(starMass) || 241;
+  const dist = Math.max(6, Math.round(10 + Math.abs(port - star) / 9));
+  let roll = tiltTrace.length > 10 ? tiltTrace.slice(-120) : [];
+  if (!roll.length) for (let i = 0; i < 120; i++) roll.push(Math.min(maxTilt, 7 + i * 0.19 + Math.sin(i * 0.3) * 5));
+  capsizeReport.show({
+    maxTilt,
+    seed,
+    difficulty: DIFFICULTIES[currentDifficulty].name.toUpperCase(),
+    why: `${port} t on port, ${dist} m from the keel, ${diveOver18 ? 'during a dive' : 'on the swell'}.`,
+    fix: floatMossCount() > 0
+      ? 'Float-moss held the low rail: shed the basalt before the next dive and the moss keeps the list under 20°.'
+      : 'Shed basalt from the low rim before a dive: 5 t on the rail is 18 m of leverage against the keel.',
+    roll,
+    dives: diveTrace.filter(i => i < roll.length),
+    tipIndex: tipTraceIndex >= 0 ? Math.min(tipTraceIndex, roll.length - 1) : -1,
+    scores: [
+      { label: 'HEIGHT', value: '+' + runStats.height },
+      { label: 'BALANCE', value: '+' + runStats.balance },
+      { label: 'BUILD', value: '+' + runStats.build },
+      { label: 'CRATES', value: '+' + runStats.crates },
+      { label: 'TIME', value: '+' + runStats.time },
+      { label: 'TOTAL', value: Math.round(score).toLocaleString(), total: true },
+    ],
+    stars: Math.min(3, 1 + Math.floor(score / 700)),
+    salvage: brassEarned,
+  });
 }
 
 function restart() {
-  capsizePanel.style.display = 'none';
+  capsizeReport.hide();
   vignette.style.opacity = '0';
   location.href = location.pathname + '?seed=' + Math.floor(Math.random() * 1e9) + '&difficulty=' + currentDifficulty;
 }
@@ -680,6 +712,9 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyR' && (gameState === STATE.GAMEOVER || gameState === STATE.WIN || gameState === STATE.PAUSED)) {
     restart();
   }
+  if (e.code === 'KeyN' && gameState === STATE.GAMEOVER) {
+    location.href = location.pathname + '?seed=' + Math.floor(Math.random() * 1e9) + '&difficulty=' + currentDifficulty;
+  }
   const dbg = new URLSearchParams(location.search).get('debug') === '1';
   if (dbg) {
     if (e.code === 'KeyK') { tide.forceDive(); }
@@ -726,7 +761,7 @@ function loop(now) {
   frame++;
 
   // creature animation (breathing, blink, head-turn, paddle, dive lift)
-  giant.update(t, dt, { seaLevel: tide.seaLevel, mood: creatureMood.mood, roll: islandRoot.rotation.x, rollZ: islandRoot.rotation.z, headLift: shotParam === '1' ? 7.0 : 0 });
+  giant.update(t, dt, { seaLevel: tide.seaLevel, mood: creatureMood.mood, roll: islandRoot.rotation.x, rollZ: islandRoot.rotation.z, headLift: shotParam === '1' ? 7.0 : 0, headYaw: 0 });
 
   if (gameState === STATE.PLAYING) {
     const td = tide.update(dt);
@@ -746,6 +781,8 @@ function loop(now) {
         waveRing.position.set(0, td.seaLevel, 0);
       }
       diveOver18 = false;
+      diveTrace.push(tiltTrace.length);
+      if (diveTrace.length > 20) diveTrace.shift();
     }
     wasDiving = td.diving;
     if (!td.diving && td.warning) {
@@ -765,13 +802,17 @@ function loop(now) {
     const pLocal = player.position.clone();
     const { tiltDeg } = updateTilt(world, islandRoot, dt, { playerLocal: pLocal, driftX: td.driftX, driftZ: td.driftZ });
     if (shotParam) window.__tiltDeg = tiltDeg;
+    if (!shotParam) {
+      tiltTrace.push(tiltDeg);
+      if (tiltTrace.length > 140) tiltTrace.shift();
+    }
     if (tiltDeg > maxTilt) maxTilt = tiltDeg;
     if (tutorialStep === 2 && tiltDeg > 5) tutorialStep = 3;
 
     if (tiltDeg > 15 && Math.random() < 0.02) audio.creak();
     if (tiltDeg > 18) {
       shedTimer += dt;
-      if (shedTimer >= 2) { shedTimer = 0; shedLooseBlock(world, mesher, audio); }
+      if (shedTimer >= 2) { shedTimer = 0; if (shedLooseBlock(world, mesher, audio)) tipTraceIndex = Math.max(0, tiltTrace.length - 1); }
     } else {
       shedTimer = 0;
     }

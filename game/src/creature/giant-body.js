@@ -280,7 +280,7 @@ export function createGiant({ scene }) {
 
     const nod = Math.sin(t * 0.4) * 0.12;
     const turn = Math.sin(t * 0.23) * 0.22 + (mood === 'BUCKING' ? Math.sin(t * 7) * 0.05 : 0);
-    head.rotation.y = turn + 0.95;
+    head.rotation.y = turn + 0.95 + (opts.headYaw || 0);
     head.rotation.x = nod;
     head.position.y = diveT * 0.9 + (opts.headLift || 0) + Math.sin(t * 0.6) * 0.12;
     head.position.z = SHELL_R - 2 + diveT * 0.15;
