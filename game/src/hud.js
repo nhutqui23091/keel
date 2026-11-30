@@ -80,7 +80,11 @@ export function createHud() {
   bestVal.id = 'hud-score-best';
   bestVal.style.cssText = 'font:700 14px/1 sans-serif;color:#ffd27f;';
   bestVal.textContent = 'BEST 0';
-  scoreBox.append(scoreLabel, scoreVal, bestVal);
+  const modeVal = document.createElement('div');
+  modeVal.id = 'hud-mode';
+  modeVal.style.cssText = 'font:700 12px/1 sans-serif;color:#9fd6ff;letter-spacing:1px;margin-top:2px;';
+  modeVal.textContent = 'OPEN SEA';
+  scoreBox.append(scoreLabel, scoreVal, bestVal, modeVal);
   document.body.appendChild(scoreBox);
 
   // keep the height meter (thin, right side) but enlarged
@@ -97,10 +101,10 @@ export function createHud() {
   meter.appendChild(goal);
   document.body.appendChild(meter);
 
-  const panel = { seaVal, spireVal, diveVal, scoreVal, bestVal, needle, diveRing, fill, goal };
+  const panel = { seaVal, spireVal, diveVal, scoreVal, bestVal, modeVal, needle, diveRing, fill, goal };
 
   return {
-    update({ tiltDeg, dives, seaLevel, height, targetHeight, diveCountdown, nextDiveInterval, score, best }) {
+    update({ tiltDeg, dives, seaLevel, height, targetHeight, diveCountdown, nextDiveInterval, score, best, mode }) {
       const dc = (diveCountdown !== undefined) ? diveCountdown : 0;
       seaVal.textContent = Number(seaLevel).toFixed(1);
       const maxH = targetHeight || (seaLevel + 24);
@@ -108,6 +112,7 @@ export function createHud() {
       spireVal.textContent = `${Math.max(0, Math.round(height))} / ${Math.round(maxH)}`;
       if (score !== undefined) scoreVal.textContent = Math.floor(score);
       if (best !== undefined) bestVal.textContent = 'BEST ' + best;
+      if (mode !== undefined) modeVal.textContent = mode;
       // dive pressure line
       const mins = Math.floor(dc / 60);
       const secs = Math.floor(dc % 60);

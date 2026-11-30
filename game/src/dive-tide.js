@@ -1,8 +1,10 @@
 // Dive & tide: creature dives on a tightening schedule; sea rises, blocks drown; drift torque between dives.
-export function createDiveTide() {
-  const BASE_INTERVAL = 120;
-  const DEC = 15;
-  const MIN_INTERVAL = 60;
+export function createDiveTide(cfg) {
+  cfg = cfg || {};
+  const BASE_INTERVAL = cfg.diveBase || 120;
+  const DEC = cfg.diveDec || 15;
+  const MIN_INTERVAL = cfg.diveMin || 60;
+  const driftMult = (cfg.driftMult != null) ? cfg.driftMult : 1;
   function intervalFor(n) { return Math.max(MIN_INTERVAL, BASE_INTERVAL - DEC * (n - 1)); }
 
   let elapsed = 0;
@@ -68,7 +70,7 @@ export function createDiveTide() {
         driftTimer -= dt;
         if (driftTimer <= 0) {
           driftTimer = 2 + Math.random() * 3;
-          const mag = 0.015 + dives * 0.012;
+          const mag = (0.015 + dives * 0.012) * driftMult;
           driftTargetX = (Math.random() * 2 - 1) * mag;
           driftTargetZ = (Math.random() * 2 - 1) * mag;
         }

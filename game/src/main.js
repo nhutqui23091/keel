@@ -4,7 +4,7 @@ import { BLOCK, colorsOf, isSolid } from './block-types.js';
 import { generateIsland } from './world-gen.js';
 import { createChunkMesher } from './chunk-mesher.js';
 import { createPlayerControls } from './player-controls.js';
-import { updateTilt, checkCapsize, shedLooseBlock, resetKeel, forceTilt } from './keel-balance.js';
+import { updateTilt, checkCapsize, shedLooseBlock, resetKeel, forceTilt, setTiltSensitivity } from './keel-balance.js';
 import { createDiveTide } from './dive-tide.js';
 import { createHud } from './hud.js';
 import { createAudio } from './audio-synth.js';
@@ -34,9 +34,30 @@ const skyTex = new THREE.CanvasTexture(skyCanvas);
 scene.background = skyTex;
 
 const params = new URLSearchParams(location.search);
-const seedParam = params.get('seed');
 const shotParam = params.get('shot');
-const seed = shotParam ? 12345 : (seedParam ? +seedParam : Math.floor(Math.random() * 1e9));
+const difficultyParam = params.get('difficulty') || 'open';
+const seedParam = params.get('seed');
+const today = new Date();
+const dailySeed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
+const randomSeed = Math.floor(Math.random() * 1e9);
+let loadedSeed;
+if (shotParam) loadedSeed = 12345;
+else if (seedParam) loadedSeed = +seedParam;
+else loadedSeed = dailySeed;
+let seed = loadedSeed;
+
+const DIFFICULTIES = {
+  calm: { name: 'CALM WATERS', diveBase: 180, diveDec: 20, diveMin: 90, driftMult: 0.5, tiltSens: 0.6 },
+  open: { name: 'OPEN SEA', diveBase: 120, diveDec: 15, diveMin: 60, driftMult: 1.0, tiltSens: 1.0 },
+  storm: { name: 'STORM', diveBase: 75, diveDec: 10, diveMin: 45, driftMult: 2.0, tiltSens: 1.4 },
+};
+let currentDifficulty = difficultyParam in DIFFICULTIES ? difficultyParam : 'open';
+let selectedDifficulty = currentDifficulty;
+let selectedSeedType = seedParam ? 'random' : 'daily';
+let selectedSeed = (selectedSeedType === 'daily') ? dailySeed : (seedParam ? +seedParam : randomSeed);
+if (shotParam) { selectedSeed = 12345; selectedSeedType = 'daily'; }
+let loadedDifficulty = currentDifficulty;
+setTiltSensitivity(DIFFICULTIES[currentDifficulty].tiltSens);
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 300);
 
@@ -76,7 +97,7 @@ foam.rotation.x = -Math.PI / 2;
 foam.position.y = -2;
 scene.add(foam);
 
-const tide = createDiveTide();
+const tide = createDiveTide(DIFFICULTIES[currentDifficulty]);
 const hud = createHud();
 const audio = createAudio();
 const screens = createScreens();
@@ -162,14 +183,20 @@ const browGeo = new THREE.BoxGeometry(0.7, 1.0, 5.1);
 const brow = new THREE.Mesh(browGeo, darkMat);
 brow.position.set(30.6, 7.6, 0);
 creature.add(brow);
-const snoutGeo = new THREE.BoxGeometry(2, 1.7, 3);
+const snoutGeo = new THREE.ConeGeometry(1.5, 2, 4);
 const snout = new THREE.Mesh(snoutGeo, skinMat);
 snout.position.set(31, 5, 0);
+snout.rotation.z = -Math.PI / 2;
 creature.add(snout);
 const jawGeo = new THREE.BoxGeometry(2.1, 0.6, 3.1);
 const jaw = new THREE.Mesh(jawGeo, darkMat);
 jaw.position.set(31, 4, 0);
 creature.add(jaw);
+// dark jaw line along the bottom of the head
+const jawLineGeo = new THREE.BoxGeometry(2.2, 0.2, 3.2);
+const jawLine = new THREE.Mesh(jawLineGeo, darkMat);
+jawLine.position.set(31, 3.7, 0);
+creature.add(jawLine);
 // barnacles along the jaw line
 for (let i = 0; i < 4; i++) {
   const bn = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 0.35), darkMat);
@@ -188,12 +215,13 @@ const socketGeo = new THREE.BoxGeometry(0.8, 2.8, 2.8);
 const socket = new THREE.Mesh(socketGeo, darkMat);
 socket.position.set(30.6, 7.4, 0);
 creature.add(socket);
-const eyeGeo = new THREE.BoxGeometry(0.6, 2.2, 2.2);
+const eyeGeo = new THREE.TorusGeometry(1.0, 0.25, 12, 24);
 const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffe93d });
 const eye = new THREE.Mesh(eyeGeo, eyeMat);
 eye.position.set(31.3, 7.4, 0);
+eye.rotation.y = Math.PI / 2;
 creature.add(eye);
-const pupilGeo = new THREE.BoxGeometry(0.3, 0.9, 0.9);
+const pupilGeo = new THREE.SphereGeometry(0.45, 12, 12);
 const pupilMat = new THREE.MeshBasicMaterial({ color: 0x161616 });
 const pupil = new THREE.Mesh(pupilGeo, pupilMat);
 pupil.position.set(31.8, 7.4, 0);
@@ -234,7 +262,8 @@ let score = 0;
 const runStats = { height: 0, balance: 0, build: 0, crates: 0, time: 0 };
 let inRedTilt = false;
 let savedByMoss = false;
-let best = +localStorage.getItem('keel_best') || 0;
+let best = +localStorage.getItem('keel_best_' + currentDifficulty) || 0;
+let earlyLight = false;
 let scoreTimer = 0;
 let lastSeaFloor = Math.floor(world.seaLevel);
 const initialHeight = (function () { let m = 0; for (const k of world.blocks.keys()) { const y = +k.split(',')[1]; if (y + 1 > m) m = y + 1; } return m; })();
@@ -254,6 +283,7 @@ function badgesEarned() {
     { name: 'Steady Keel', ok: maxTilt <= 10, hint: 'never past 10\u00b0' },
     { name: 'Brass Hauler', ok: brassEarned >= 5, hint: '5 brass' },
     { name: 'Saved by Moss', ok: savedByMoss, hint: 'float-moss pulled you back' },
+    { name: 'Early Light', ok: earlyLight, hint: 'light the spire before the 2nd dive' },
   ];
 }
 
@@ -370,7 +400,15 @@ const spawnEdge = world.radius - 4;
 const spawnH = (world.heights && world.heights.get(`${spawnEdge},0`)) || 10;
 player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
 
-screens.show(`<div style="background:rgba(8,16,28,0.88);border:2px solid rgba(255,210,127,0.65);border-radius:18px;padding:30px 46px;max-width:760px;box-shadow:0 0 48px rgba(0,0,0,0.7);text-align:center;"><h1 class='keel-logo'>KEEL</h1><p class='keel-tag'>Build high. Stay balanced. Don't capsize.</p><div style="display:flex;gap:18px;justify-content:center;align-items:center;margin:14px 0;font:700 18px sans-serif;color:#fff;"><span>🧱 weight</span><span style="opacity:0.6;">→</span><span>🏝️ tilt</span><span style="opacity:0.6;">→</span><span>💥 capsize</span></div><p style="font:700 18px sans-serif;color:#ffd27f;margin:8px 0;">Light a lantern in the golden beam to win</p><div style="background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);border-radius:10px;padding:12px 18px;font:13px monospace;color:#fff;margin:12px 0;line-height:1.7;">WASD move · Space jump · Shift sprint<br/>LMB mine (hold) · RMB place · 1-8 / wheel hotbar<br/>Esc pause</div><p class='keel-enter'>Press ENTER to start</p><p class='keel-best'>Best: ${best}</p></div>`);
+function renderTitle() {
+  const pill = (key, label) => {
+    const on = selectedDifficulty === key;
+    return `<span style="padding:6px 14px;border-radius:999px;border:2px solid ${on ? '#ffd27f' : 'rgba(255,255,255,0.35)'};background:${on ? '#ffd27f' : 'rgba(0,0,0,0.35)'};color:${on ? '#1a1a1a' : '#fff'};font:800 14px sans-serif;cursor:pointer;">${label}</span>`;
+  };
+  const seedLabel = selectedSeedType === 'daily' ? `Daily (${dailySeed})` : `Random (${selectedSeed})`;
+  screens.show(`<div style="background:rgba(8,16,28,0.88);border:2px solid rgba(255,210,127,0.65);border-radius:18px;padding:26px 40px;max-width:760px;box-shadow:0 0 48px rgba(0,0,0,0.7);text-align:center;"><h1 class='keel-logo'>KEEL</h1><p class='keel-tag'>Build high. Stay balanced. Don't capsize.</p><div style="display:flex;gap:18px;justify-content:center;align-items:center;margin:10px 0;font:700 18px sans-serif;color:#fff;"><span>🧱 weight</span><span style="opacity:0.6;">→</span><span>🏝️ tilt</span><span style="opacity:0.6;">→</span><span>💥 capsize</span></div><p style="font:700 18px sans-serif;color:#ffd27f;margin:6px 0;">Light a lantern in the golden beam to win</p><div style="background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);border-radius:10px;padding:10px 16px;font:13px monospace;color:#fff;margin:10px 0;line-height:1.7;">WASD move · Space jump · Shift sprint<br/>LMB mine (hold) · RMB place · 1-8 / wheel hotbar<br/>Esc pause</div><div style="margin:10px 0;"><div style="font:700 13px sans-serif;color:#9fd6ff;letter-spacing:1px;margin-bottom:6px;">DIFFICULTY (1/2/3 or arrows)</div><div style="display:flex;gap:8px;justify-content:center;">${pill('calm','1 Calm Waters')}${pill('open','2 Open Sea')}${pill('storm','3 Storm')}</div></div><div style="margin:8px 0;"><div style="font:700 13px sans-serif;color:#9fd6ff;letter-spacing:1px;margin-bottom:6px;">SEED (D / R)</div><div style="display:flex;gap:16px;justify-content:center;font:700 14px monospace;color:#fff;"><span style="opacity:${selectedSeedType==='daily'?1:0.55};">D Daily (${dailySeed})</span><span style="opacity:${selectedSeedType==='random'?1:0.55};">R Random</span></div><div style="font:12px monospace;color:#ffd27f;margin-top:4px;">${seedLabel}</div></div><p class='keel-enter'>Press ENTER to start</p><p class='keel-best'>Best: ${best}</p></div>`);
+}
+renderTitle();
 
 // screenshot scenes
 window.__shotReady = false;
@@ -393,26 +431,44 @@ if (shotParam) {
     world.blocks.set(`5,${gh + 7},0`, BLOCK.BRASS);
     world.blocks.set(`4,${gh + 8},0`, BLOCK.LANTERN);
     mesher.buildAll();
-    forceTilt(27);
     world.rev = (world.rev || 0) + 1;
   }
   if (shotParam === '1') {
     screens.hide();
-    
+    forceTilt(18);
     placeCrateAt(26, 10);
     placeCrateAt(24, 14);
     player.showGhost('+2.8\u00b0', '#e74c3c');
-    camera.position.set(48, 4, 32);
-    camera.lookAt(8, 8, 0);
+    camera.position.set(48, 3, 32);
+    camera.lookAt(8, 6, 0);
     gameState = STATE.PLAYING;
     player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
   }
   if (shotParam === '2') {
     screens.hide();
+    player.setUiVisible(false);
     forceTilt(40);
     vignette.style.opacity = '0.85';
-    camera.position.set(52, 34, 26);
-    camera.lookAt(-2, 4, 0);
+    // loose blocks sliding off the low edge
+    const debris = new THREE.Group();
+    const pal2 = [0x2a2a32, 0x7a7670, 0x7a5230, 0xd8c088, 0xb8860b];
+    for (let i = 0; i < 5; i++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: pal2[i % pal2.length], roughness: 0.9 }));
+      m.scale.setScalar(1.25);
+      m.position.set(26 - i * 3, 2 + (i % 3), 14 - i * 2);
+      m.rotation.set(i * 0.6, i * 1.1, i * 0.3);
+      m.castShadow = true;
+      debris.add(m);
+    }
+    scene.add(debris);
+    // white splashes
+    for (let i = 0; i < 5; i++) {
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.15, 1.6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
+      sp.position.set(24 - i * 3, -1.5, 12 - i * 2);
+      scene.add(sp);
+    }
+    camera.position.set(44, 12, 28);
+    camera.lookAt(0, 5, 0);
     gameState = STATE.PLAYING;
     setTimeout(() => { if (window.tide) window.tide.forceDive(); }, 200);
   }
@@ -432,6 +488,9 @@ if (shotParam) {
     brassEarned = 6;
     savedByMoss = true;
     score = 1131;
+    seed = 20261130;
+    currentDifficulty = 'storm';
+    earlyLight = true;
     updateScoreUI();
     // blocks tumbling off the rolled island
     const debris = new THREE.Group();
@@ -460,17 +519,20 @@ if (shotParam) {
   if (shotParam === '4') {
     hideHud();
     player.setUiVisible(false);
+    best = 1131;
+    updateScoreUI();
+    renderTitle();
     gameState = STATE.TITLE;
   }
   if (shotParam === '5') {
     hideHud();
     player.setUiVisible(false);
     setTimeout(() => {
-      maxH = 24; maxTilt = 6; brassEarned = 6; savedByMoss = true;
+      maxH = 24; maxTilt = 6; brassEarned = 6; savedByMoss = true; earlyLight = true;
       runStats.height = 720; runStats.balance = 200; runStats.build = 120; runStats.crates = 225; runStats.time = 60;
-      score = 1325; updateScoreUI();
+      score = 1325; seed = 20261130; currentDifficulty = 'storm'; updateScoreUI();
       gameState = STATE.WIN;
-      screens.show(`<h1>SPIRE LIT</h1><p class="end-line">Max height ${maxH} \u00b7 Max tilt ${maxTilt.toFixed(1)}\u00b0 \u00b7 0s</p>${breakdownHTML()}<p>Press R to restart.</p>`);
+      screens.show(`<h1>SPIRE LIT</h1><p class="end-line">Max height ${maxH} · Max tilt ${maxTilt.toFixed(1)}° · 0s</p><p class="end-line" style="font-size:18px;opacity:0.9;">Seed ${seed} · ${DIFFICULTIES[currentDifficulty].name}</p>${breakdownHTML()}<p>Press R to restart.</p>`);
     }, 0);
   }
 }
@@ -492,18 +554,20 @@ function winGame() {
   score += timeBonus;
   runStats.time += timeBonus;
   showPopup('+' + timeBonus);
-  if (score > best) { best = Math.floor(score); localStorage.setItem('keel_best', String(best)); }
+  if (score > best) { best = Math.floor(score); localStorage.setItem('keel_best_' + currentDifficulty, String(best)); }
   tutorialStep = 4;
   gameState = STATE.WIN;
   audio.chime();
-  screens.show(`<h1>SPIRE LIT</h1><p class="end-line">Max height ${maxH} · Max tilt ${maxTilt.toFixed(1)}° · ${Math.floor(lastElapsed)}s</p>${breakdownHTML()}<p>Press R to restart.</p>`);
+  earlyLight = (tide.dives < 2);
+  if (score > best) { best = Math.floor(score); localStorage.setItem('keel_best_' + currentDifficulty, String(best)); }
+  screens.show(`<h1>SPIRE LIT</h1><p class="end-line">Max height ${maxH} · Max tilt ${maxTilt.toFixed(1)}° · ${Math.floor(lastElapsed)}s</p><p class="end-line" style="font-size:18px;opacity:0.9;">Seed ${seed} · ${DIFFICULTIES[currentDifficulty].name}</p>${breakdownHTML()}<p>Press R to restart.</p>`);
   updateScoreUI();
 }
 
 function showCapsizePanel(seconds) {
   const stats = document.getElementById('capsize-stats');
   if (stats) {
-    stats.innerHTML = `<div class="end-line">Max height ${maxH} · Max tilt ${maxTilt.toFixed(1)}° · ${seconds}s</div>${breakdownHTML()}`;
+    stats.innerHTML = `<div class="end-line">Max height ${maxH} · Max tilt ${maxTilt.toFixed(1)}° · ${seconds}s</div><div class="end-line" style="font-size:18px;opacity:0.9;">Seed ${seed} · ${DIFFICULTIES[currentDifficulty].name}</div>${breakdownHTML()}`;
   }
   capsizePanel.style.display = 'flex';
 }
@@ -511,7 +575,7 @@ function showCapsizePanel(seconds) {
 function restart() {
   capsizePanel.style.display = 'none';
   vignette.style.opacity = '0';
-  location.href = location.pathname + '?seed=' + Math.floor(Math.random() * 1e9);
+  location.href = location.pathname + '?seed=' + Math.floor(Math.random() * 1e9) + '&difficulty=' + currentDifficulty;
 }
 
 function showPause() {
@@ -545,12 +609,28 @@ window.addEventListener('keydown', e => {
     banner.style.display = 'block';
     diveBannerTimer = 1.2;
   }
-  if (gameState === STATE.TITLE && (e.code === 'Enter' || e.code === 'Space')) {
-    gameState = STATE.PLAYING;
-    audio.resume();
-    audio.ambience();
-    screens.hide();
-    return;
+  if (gameState === STATE.TITLE) {
+    let changed = false;
+    const diffOrder = ['calm', 'open', 'storm'];
+    if (e.code === 'Digit1') { selectedDifficulty = 'calm'; changed = true; }
+    if (e.code === 'Digit2') { selectedDifficulty = 'open'; changed = true; }
+    if (e.code === 'Digit3') { selectedDifficulty = 'storm'; changed = true; }
+    if (e.code === 'ArrowLeft') { const i = diffOrder.indexOf(selectedDifficulty); selectedDifficulty = diffOrder[(i - 1 + 3) % 3]; changed = true; }
+    if (e.code === 'ArrowRight') { const i = diffOrder.indexOf(selectedDifficulty); selectedDifficulty = diffOrder[(i + 1) % 3]; changed = true; }
+    if (e.code === 'KeyD') { selectedSeedType = 'daily'; selectedSeed = dailySeed; changed = true; }
+    if (e.code === 'KeyR') { selectedSeedType = 'random'; selectedSeed = randomSeed; changed = true; }
+    if (changed) { renderTitle(); return; }
+    if (e.code === 'Enter' || e.code === 'Space') {
+      if (selectedSeed !== loadedSeed || selectedDifficulty !== loadedDifficulty) {
+        location.href = location.pathname + '?seed=' + selectedSeed + '&difficulty=' + selectedDifficulty + (shotParam ? '&shot=' + shotParam : '');
+        return;
+      }
+      gameState = STATE.PLAYING;
+      audio.resume();
+      audio.ambience();
+      screens.hide();
+      return;
+    }
   }
   if (e.code === 'Escape') {
     if (gameState === STATE.PLAYING) {
@@ -577,6 +657,10 @@ window.__restart = () => restart();
 
 window.addEventListener('click', () => {
   if (gameState === STATE.TITLE) {
+    if (selectedSeed !== loadedSeed || selectedDifficulty !== loadedDifficulty) {
+      location.href = location.pathname + '?seed=' + selectedSeed + '&difficulty=' + selectedDifficulty + (shotParam ? '&shot=' + shotParam : '');
+      return;
+    }
     gameState = STATE.PLAYING;
     audio.resume();
     screens.hide();
@@ -616,8 +700,8 @@ function loop(now) {
   // creature animation
   const nod = Math.sin(t * 0.4) * 0.15;
   head.rotation.y = nod; snout.rotation.y = nod; brow.rotation.y = nod;
-  socket.rotation.y = nod; eye.rotation.y = nod; pupil.rotation.y = nod;
-  jaw.rotation.y = nod; nostrilL.rotation.y = nod; nostrilR.rotation.y = nod;
+  socket.rotation.y = nod; eye.rotation.y = Math.PI / 2 + nod; pupil.rotation.y = nod;
+  jaw.rotation.y = nod; jawLine.rotation.y = nod; nostrilL.rotation.y = nod; nostrilR.rotation.y = nod;
   const swish = Math.sin(t * 0.5 + 1) * 0.2;
   tail.rotation.y = swish; tail2.rotation.y = swish; fin.rotation.y = swish;
   // blinking eye
@@ -626,7 +710,7 @@ function loop(now) {
   // creature dives with the tide
     const headLift = (world.seaLevel > -1.5) ? world.seaLevel - 5 : 0;
   head.position.y = 8 + headLift; brow.position.y = 11.2 + headLift; snout.position.y = 6 + headLift;
-  jaw.position.y = 4 + headLift; socket.position.y = 9.4 + headLift; eye.position.y = 9.4 + headLift;
+  jaw.position.y = 4 + headLift; jawLine.position.y = 3.7 + headLift; socket.position.y = 9.4 + headLift; eye.position.y = 9.4 + headLift;
   pupil.position.y = 9.4 + headLift; eyeLight.position.y = 9.4 + headLift;
   nostrilL.position.y = 7 + headLift; nostrilR.position.y = 7 + headLift;
   tail.position.y = 4.5 + headLift * 0.6; tail2.position.y = 6 + headLift * 0.6; fin.position.y = 7 + headLift * 0.6;
@@ -710,10 +794,11 @@ function loop(now) {
     // the creature sings now and then
     if (gameState === STATE.PLAYING && t - lastSong > 26) { lastSong = t; audio.song(); }
 
-    if (shotParam === '1') { best = 1131; }
+    if (shotParam === '1' || shotParam === '2') { best = 1131; }
     const hudDives = (shotParam === '1') ? 2 : td.dives;
     const hudCountdown = (shotParam === '1') ? 45 : (td.nextDiveTime - td.elapsed);
-    hud.update({ tiltDeg, dives: hudDives, seaLevel: td.seaLevel, height: maxHeight(), targetHeight: td.seaLevel + 24, diveCountdown: hudCountdown, nextDiveInterval: td.nextDiveInterval, score, best });
+    const hudMode = DIFFICULTIES[currentDifficulty].name;
+    hud.update({ tiltDeg, dives: hudDives, seaLevel: td.seaLevel, height: maxHeight(), targetHeight: td.seaLevel + 24, diveCountdown: hudCountdown, nextDiveInterval: td.nextDiveInterval, score, best, mode: hudMode });
 
     scoreTimer += dt;
     if (scoreTimer >= 1) {
@@ -753,15 +838,16 @@ function loop(now) {
       shakeAmount = Math.max(shakeAmount, 0.9);
       if (capsizeTimer >= 2.0) {
         gameState = STATE.GAMEOVER;
+        if (score > best) { best = Math.floor(score); localStorage.setItem('keel_best_' + currentDifficulty, String(best)); updateScoreUI(); }
         showCapsizePanel(Math.floor(capsizeStart));
       }
     }
     if (shotParam === '1') {
-      camera.position.set(48, 4, 32);
-      camera.lookAt(8, 8, 0);
+      camera.position.set(48, 3, 32);
+      camera.lookAt(8, 6, 0);
     } else if (shotParam === '2') {
-      camera.position.set(52, 34, 26);
-      camera.lookAt(-2, 4, 0);
+      camera.position.set(44, 12, 28);
+      camera.lookAt(0, 5, 0);
     } else if (shotParam === '3') {
       camera.position.set(46, 18, 34);
       camera.lookAt(0, 6, 0);

@@ -11,6 +11,7 @@ let velX = 0, velZ = 0;
 let capsizeTimer = 0;
 
 let debugTiltX = 0, debugTiltZ = 0;
+let tiltSensitivity = 1;
 
 let cachedWorld = null;
 let cachedWX = 0, cachedWZ = 0, cachedW = 0;
@@ -87,8 +88,8 @@ export function steadyTiltDeg(world, opts, extras) {
   const dm = deltaMoment(world, opts || {}, extras || []);
   const driftX = (opts && opts.driftX) || 0;
   const driftZ = (opts && opts.driftZ) || 0;
-  const targetX = Math.atan2(dm.z, K) + driftX + debugTiltX;
-  const targetZ = -Math.atan2(dm.x, K) + driftZ + debugTiltZ;
+  const targetX = Math.atan2(dm.z, K) * tiltSensitivity + driftX + debugTiltX;
+  const targetZ = -Math.atan2(dm.x, K) * tiltSensitivity + driftZ + debugTiltZ;
   return Math.max(Math.abs(targetX), Math.abs(targetZ)) * 180 / Math.PI;
 }
 
@@ -97,8 +98,8 @@ export function applyKeelTilt(world, islandGroup, dt, opts) {
   const dm = deltaMoment(world, opts);
   const driftX = opts.driftX || 0;
   const driftZ = opts.driftZ || 0;
-  const targetX = Math.atan2(dm.z, K) + driftX + debugTiltX;
-  const targetZ = -Math.atan2(dm.x, K) + driftZ + debugTiltZ;
+  const targetX = Math.atan2(dm.z, K) * tiltSensitivity + driftX + debugTiltX;
+  const targetZ = -Math.atan2(dm.x, K) * tiltSensitivity + driftZ + debugTiltZ;
   const ax = (targetX - tiltX) * SPRING;
   const az = (targetZ - tiltZ) * SPRING;
   velX += ax * dt;
@@ -129,6 +130,9 @@ export function checkCapsize(tiltDeg, dt) {
 }
 
 export function getTilt() { return { tiltX, tiltZ }; }
+
+export function setTiltSensitivity(v) { tiltSensitivity = (typeof v === 'number' && v > 0) ? v : 1; }
+export function getTiltSensitivity() { return tiltSensitivity; }
 
 export function forceTilt(deg) {
   debugTiltX = (deg || 20) * Math.PI / 180;
