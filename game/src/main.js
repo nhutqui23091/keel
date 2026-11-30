@@ -446,7 +446,6 @@ if (shotParam) {
   }
   if (shotParam === '2') {
     screens.hide();
-    player.setUiVisible(false);
     if (player.hideGhost) player.hideGhost();
     forceTilt(40);
     vignette.style.opacity = '0.85';
