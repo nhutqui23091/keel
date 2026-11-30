@@ -34,7 +34,7 @@ const BASALT = ['#1b1b23', '#23232c', '#2c2c37', '#17171d', '#363643'];
 const STONE_B = ['#6e6a62', '#7c786f', '#8a867c', '#5f5b54', '#96918a'];
 const WOOD = ['#6b4423', '#7c5129', '#5a3719', '#8a5c30', '#4a2c12'];
 const SOIL = ['#5a3a1b', '#4d3016', '#674224', '#734a28'];
-const MOSS = ['#6fbf3a', '#87d14a', '#4e9a2a', '#9be05c', '#3d7a20'];
+const MOSS = ['#6fbf3a', '#7fcb44', '#63b234', '#87d14a'];
 const SAND = ['#dcc78e', '#d2bb80', '#e6d5a2', '#c9b076'];
 const BRASS = ['#b8860b', '#d4a017', '#9a7308', '#e8be4e', '#7a5c06'];
 const CORAL = ['#e05a5a', '#f07a72', '#c94040', '#ff9c94', '#a83030'];
@@ -112,6 +112,8 @@ function paintWood(ctx, ox, top, rnd) {
 function paintMoss(ctx, ox, top, rnd) {
   if (top) {
     noiseFill(ctx, ox, MOSS, rnd);
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    ctx.fillRect(ox, 0, TILE, TILE);
     for (let i = 0; i < 7; i++) {
       const x = Math.floor(rnd() * 14), y = Math.floor(rnd() * 14);
       box(ctx, ox, x, y, 2, 1, '#9be05c');
@@ -296,12 +298,10 @@ export function buildBlockAtlas() {
       painter(ctx, ox, top, rnd);
       ctx.restore();
 
-      // soft inner edge so blocks separate cleanly at 16 px
-      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      // soft top/bottom seam only: side seams turn stacked faces into stripes
+      ctx.fillStyle = 'rgba(0,0,0,0.16)';
       ctx.fillRect(ox, 0, TILE, 1);
       ctx.fillRect(ox, TILE - 1, TILE, 1);
-      ctx.fillRect(ox, 0, 1, TILE);
-      ctx.fillRect(ox + TILE - 1, 0, 1, TILE);
 
       const em = EMISSIVE_TILE[id] || 0;
       if (em > 0) {

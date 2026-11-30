@@ -14,6 +14,11 @@ const FACES = [
   { dir: [0, 0, -1], corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], uvs: [[0, 1], [1, 1], [1, 0], [0, 0]], top: false },
 ];
 
+function faceJitter(x, y, z) {
+  const h = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453;
+  return 0.92 + 0.14 * (h - Math.floor(h));
+}
+
 const FACE_SHADE = {
   '1,0,0': 0.90, '-1,0,0': 0.80, '0,1,0': 1.00,
   '0,-1,0': 0.62, '0,0,1': 0.94, '0,0,-1': 0.75,
@@ -131,7 +136,7 @@ export function createChunkMesher(world) {
               uvs.push(u, v);
               const ao = aoAt(x, y, z, face.dir, face.corners[i]);
               const faceShade = FACE_SHADE[face.dir.join(',')];
-              const sh = cf * ao * faceShade;
+              const sh = cf * ao * faceShade * faceJitter(x, y, z);
               if (wt) colors.push(wt[0] * (0.5 + 0.5 * ao * faceShade), wt[1] * (0.5 + 0.5 * ao * faceShade), wt[2] * (0.5 + 0.5 * ao * faceShade));
               else colors.push(sh, sh, sh);
             }
