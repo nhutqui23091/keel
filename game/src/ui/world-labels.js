@@ -1,10 +1,20 @@
 // World labels: DOM labels projected from 3D positions (ghost, crates, giant bubble).
 import * as THREE from '../../vendor/three.module.min.js';
 
+const SW = 1280, SH = 720;
+
 export function createWorldLabels({ camera, islandRoot }) {
   const layer = document.createElement('div');
-  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:6;font-family:var(--font);';
+  layer.style.cssText = `position:fixed;left:0;top:0;width:${SW}px;height:${SH}px;pointer-events:none;overflow:hidden;z-index:6;font-family:var(--font);transform-origin:top left;`;
   document.body.appendChild(layer);
+  function rescale() {
+    const k = Math.min(window.innerWidth / SW, window.innerHeight / SH);
+    layer.style.zoom = String(k);
+    layer.style.left = Math.max(0, (window.innerWidth - SW * k) / 2) + 'px';
+    layer.style.top = Math.max(0, (window.innerHeight - SH * k) / 2) + 'px';
+  }
+  rescale();
+  window.addEventListener('resize', rescale);
 
   function makeLabel() {
     const el = document.createElement('div');
@@ -31,8 +41,8 @@ export function createWorldLabels({ camera, islandRoot }) {
     v.copy(local);
     islandRoot.localToWorld(v);
     v.project(camera);
-    out.x = (v.x * 0.5 + 0.5) * window.innerWidth;
-    out.y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+    out.x = (v.x * 0.5 + 0.5) * SW;
+    out.y = (-v.y * 0.5 + 0.5) * SH;
     out.ok = v.z < 1 && v.z > -1;
     return out;
   }

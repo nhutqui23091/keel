@@ -74,7 +74,7 @@ export function createVoyagePanel() {
         row.tick.style.background = o.done ? '#5BE39B' : 'transparent';
         row.tick.style.borderColor = o.done ? '#5BE39B' : 'rgba(255,255,255,0.25)';
       });
-      starsEl.textContent = '★'.repeat(stars) + '☆'.repeat(Math.max(0, 3 - stars));
+      starsEl.innerHTML = [0, 1, 2].map((i) => `<span style="color:${i < stars ? '#FFC857' : 'rgba(255,200,87,0.22)'}">★</span>`).join('');
     },
   };
 }

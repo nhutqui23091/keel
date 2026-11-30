@@ -55,4 +55,3 @@ export function svgIcon(name, size = 18) {
   wrap.innerHTML = icons[name] || icons.weight;
   return wrap;
 }
-"

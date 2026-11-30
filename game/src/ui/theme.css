@@ -1,4 +1,5 @@
 /* KEEL UI kit - art bible */
+*, *::before, *::after { box-sizing: border-box; }
 :root {
   --sky0: #2B1E4A; --sky1: #D9668B; --sky2: #FF9E5E;
   --sea0: #0E3B4F; --sea1: #1F7A84; --sea2: #4FD1C5;
@@ -54,5 +55,3 @@
   -webkit-text-stroke: 3px #000;
 }
 .keel-svg { display: inline-block; vertical-align: middle; }
-"<rfl:parameter name="instructions">
-KEEL UI kit theme CSS per art bible

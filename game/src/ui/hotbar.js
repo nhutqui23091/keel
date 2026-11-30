@@ -21,26 +21,26 @@ export function blockIcon(name, size = 26) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 }
 
-export function createHotbar() {
+export function createHotbar(container) {
   const root = document.createElement('div');
-  root.style.cssText = 'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:6px;padding:8px;background:rgba(9,14,22,0.80);border:1px solid rgba(255,255,255,0.12);border-radius:12px;backdrop-filter:blur(6px);z-index:7;pointer-events:none;font-family:var(--font);';
-  document.body.appendChild(root);
+  root.style.cssText = 'position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:5px;padding:8px;background:rgba(9,14,22,0.80);border:1px solid rgba(255,255,255,0.12);border-radius:12px;backdrop-filter:blur(6px);z-index:7;pointer-events:none;font-family:var(--font);';
+  (container || document.body).appendChild(root);
   const slots = [];
   return {
     root,
     ensure(n) {
       while (slots.length < n) {
         const slot = document.createElement('div');
-        slot.style.cssText = 'width:76px;height:76px;border-radius:9px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;transition:background .12s,border-color .12s;';
+        slot.style.cssText = 'width:70px;height:74px;border-radius:9px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;transition:background .12s,border-color .12s;';
         const idx = document.createElement('div');
         idx.style.cssText = 'position:absolute;top:3px;left:5px;font:700 9px/1 var(--font);color:#8FA3B8;letter-spacing:.08em;';
         idx.textContent = String(slots.length + 1);
         const icon = document.createElement('div');
         icon.style.cssText = 'line-height:0;margin-top:4px;';
         const name = document.createElement('div');
-        name.style.cssText = 'font:700 10px/1.1 var(--font);letter-spacing:.06em;color:#F2F5F8;text-transform:uppercase;';
+        name.style.cssText = 'font:700 9px/1.1 var(--font);letter-spacing:.04em;color:#F2F5F8;text-transform:uppercase;white-space:nowrap;';
         const meta = document.createElement('div');
-        meta.style.cssText = 'font:700 10px/1.1 var(--font);color:#8FA3B8;font-variant-numeric:tabular-nums;';
+        meta.style.cssText = 'font:700 9px/1.15 var(--font);color:#8FA3B8;font-variant-numeric:tabular-nums;white-space:nowrap;';
         slot.append(idx, icon, name, meta);
         root.appendChild(slot);
         slots.push({ slot, icon, name, meta, key: '', count: null, weight: null, selected: null });

@@ -1,4 +1,4 @@
-// HUD aggregator: cover layout, one panel per module.
+// HUD aggregator: a fixed 1280x720 stage scaled to fit, one panel per module.
 import { createVoyagePanel } from './voyage-panel.js';
 import { createListGauge } from './list-gauge.js';
 import { createGiantPanel } from './giant-panel.js';
@@ -7,10 +7,13 @@ import { createBalanceBoard } from './balance-board.js';
 import { createHintPill } from './hint-pill.js';
 import { createEventBanner } from './event-banner.js';
 
+export const STAGE_W = 1280;
+export const STAGE_H = 720;
+
 export function createHud() {
   const root = document.createElement('div');
   root.id = 'keel-hud';
-  root.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;';
+  root.style.cssText = `position:fixed;left:0;top:0;width:${STAGE_W}px;height:${STAGE_H}px;pointer-events:none;z-index:6;transform-origin:top left;font-family:var(--font);`;
   document.body.appendChild(root);
 
   const voyage = createVoyagePanel();
@@ -19,18 +22,17 @@ export function createHud() {
   const score = createScorePanel();
   const board = createBalanceBoard();
   const hint = createHintPill();
-  const banner = createEventBanner();
+  const banner = createEventBanner(root);
 
   for (const p of [voyage, list, giant, score, board]) root.appendChild(p.el);
+  hint.el.style.position = 'absolute';
   root.appendChild(hint.el);
-  // banner is body-level already
 
-  // responsive scale
   function rescale() {
-    const s = Math.min(1, window.innerWidth / 1280, window.innerHeight / 720);
-    const k = Math.max(0.5, s);
+    const k = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
     root.style.transform = `scale(${k})`;
-    root.style.transformOrigin = 'top left';
+    root.style.left = Math.max(0, (window.innerWidth - STAGE_W * k) / 2) + 'px';
+    root.style.top = Math.max(0, (window.innerHeight - STAGE_H * k) / 2) + 'px';
   }
   rescale();
   window.addEventListener('resize', rescale);

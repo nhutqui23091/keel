@@ -12,4 +12,3 @@ export const LEGS = [
 export function legForDive(n) { return LEGS[Math.min(LEGS.length - 1, Math.max(0, n))]; }
 export function legName(i) { return (LEGS[i] && LEGS[i].name) || 'THE ABYSS'; }
 export default { LEGS, legForDive, legName };
-"

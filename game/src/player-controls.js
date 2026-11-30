@@ -17,7 +17,7 @@ const HZ = PLAYER_W / 2 - 0.001;
 const HY = PLAYER_H / 2 - 0.001;
 const EPS = 0.001;
 
-export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, creatureBoxes = [], getSeaLevel, getTargetHeight, onWin, onMine, onPlace, onWashedAshore, showClickHint = true, worldLabels = null }) {
+export function createPlayerControls({ camera, canvas, world, islandRoot, mesher, creatureBoxes = [], getSeaLevel, getTargetHeight, onWin, onMine, onPlace, onWashedAshore, showClickHint = true, worldLabels = null, uiLayer = null }) {
   const keys = new Set();
   let locked = false;
   let yaw = 0, pitch = 0;
@@ -200,7 +200,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   waterHint.style.cssText = 'position:fixed;left:50%;bottom:104px;transform:translateX(-50%);padding:7px 14px;border-radius:9px;background:rgba(9,14,22,0.86);border:1px solid rgba(79,209,197,0.5);color:#4FD1C5;font:700 12px var(--font);letter-spacing:.08em;pointer-events:none;z-index:7;display:none;';
   document.body.appendChild(waterHint);
 
-  const hotbar = createHotbar();
+  const hotbar = createHotbar(uiLayer);
   function updateHotbar() {
     for (let i = 0; i < HOTBAR_BLOCKS.length; i++) {
       const id = HOTBAR_BLOCKS[i];

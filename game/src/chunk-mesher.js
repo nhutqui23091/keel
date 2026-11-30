@@ -137,6 +137,8 @@ export function createChunkMesher(world) {
     map: tex, emissiveMap: emTex, emissive: 0xffffff, emissiveIntensity: 0.9,
     roughness: 0.85, metalness: 0.05, vertexColors: true,
   });
+  // flat material used by WEIGHT VIEW so the tint is not muddied by the atlas
+  const weightMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 
   const chunks = new Map();
   const group = new THREE.Group();
@@ -159,9 +161,9 @@ export function createChunkMesher(world) {
     const push = dx * tint.ax + dz * tint.az;
     const mag = Math.min(1, Math.abs(push) / 14);
     // red tips, blue balances; brightness grows with the push
-    const r = push > 0 ? 0.55 + 0.45 * mag : 0.12 + 0.1 * mag;
-    const g = 0.18 + 0.08 * (1 - mag);
-    const b = push > 0 ? 0.16 + 0.1 * mag : 0.6 + 0.4 * mag;
+    const r = push > 0 ? 0.42 + 0.22 * mag : 0.03 + 0.03 * mag;
+    const g = 0.05 + 0.04 * (1 - mag);
+    const b = push > 0 ? 0.05 + 0.03 * mag : 0.40 + 0.25 * mag;
     return [r, g, b];
   }
 
@@ -241,7 +243,7 @@ export function createChunkMesher(world) {
               uvs.push(u, v);
               const ao = aoAt(x, y, z, face.dir, face.corners[i]);
               const sh = cf * ao;
-              if (wt) colors.push(wt[0] * sh, wt[1] * sh, wt[2] * sh);
+              if (wt) colors.push(wt[0] * (0.55 + 0.45 * ao), wt[1] * (0.55 + 0.45 * ao), wt[2] * (0.55 + 0.45 * ao));
               else colors.push(sh, sh, sh);
             }
             indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
@@ -261,7 +263,7 @@ export function createChunkMesher(world) {
     }
     geo.computeBoundingSphere();
 
-    const mesh = new THREE.Mesh(geo, material);
+    const mesh = new THREE.Mesh(geo, tint.on ? weightMat : material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     return mesh;

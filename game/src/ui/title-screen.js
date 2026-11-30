@@ -2,9 +2,9 @@
 export function createTitleScreen() {
   const root = document.createElement('div');
   root.id = 'keel-title';
-  root.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(135deg,#2B1E4A 0%,#D9668B 55%,#FF9E5E 100%);font-family:var(--font);z-index:12;overflow:auto;padding:24px;';
+  root.style.cssText = 'position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:linear-gradient(100deg,rgba(43,30,74,0.97) 0%,rgba(43,30,74,0.95) 44%,rgba(150,58,110,0.55) 66%,rgba(255,158,94,0.16) 100%);font-family:var(--font);z-index:12;overflow:auto;padding:24px;';
   root.innerHTML = `
-  <div style="display:grid;grid-template-columns:1.05fr .95fr;gap:36px;max-width:1180px;width:100%;align-items:center;">
+  <div data-stage style="display:grid;grid-template-columns:1.05fr .95fr;gap:36px;width:1180px;align-items:center;transform-origin:center center;">
     <div>
       <div style="font:700 12px/1 var(--font);letter-spacing:.22em;color:#FFC857;text-transform:uppercase;margin-bottom:10px;">A LIVING-ISLAND BUILDER</div>
       <h1 style="font:900 104px/0.85 var(--font);letter-spacing:-2px;margin:0;">
@@ -49,13 +49,21 @@ export function createTitleScreen() {
         <div style="font:700 11px/1 var(--font);letter-spacing:.16em;color:#8FA3B8;">BEST</div>
         <div style="font:900 34px/1 var(--font);color:#F2F5F8;font-variant-numeric:tabular-nums;margin-top:4px;" data-best>1,131</div>
       </div>
-      <div style="position:absolute;bottom:-30px;right:0;font:600 11px/1 var(--font);color:#8FA3B8;opacity:.7;">hero shot · island on the giant</div>
+      <div style="font:700 10px/1.5 var(--font);letter-spacing:.16em;color:rgba(242,245,248,0.55);text-align:right;margin-top:10px;">THE GIANT · ASLEEP BENEATH YOUR ISLAND</div>
     </div>
   </div>`;
   document.body.appendChild(root);
+  const stage = root.querySelector('[data-stage]');
+  function rescale() {
+    const k = Math.min(window.innerWidth / 1280, window.innerHeight / 720);
+    stage.style.transform = `scale(${k})`;
+  }
+  rescale();
+  window.addEventListener('resize', rescale);
   return {
     el: root,
     show({ seed, best, difficulty } = {}) {
+      rescale();
       if (seed != null) root.querySelector('[data-seed]').textContent = seed;
       if (best != null) root.querySelector('[data-best]').textContent = Number(best).toLocaleString('en-US');
       root.style.display = 'flex';

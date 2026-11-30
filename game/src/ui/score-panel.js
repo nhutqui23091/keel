@@ -2,13 +2,13 @@
 export function createScorePanel() {
   const root = document.createElement('div');
   root.className = 'keel-panel';
-  root.style.cssText = 'position:absolute;left:20px;bottom:20px;width:236px;';
+  root.style.cssText = 'position:absolute;left:20px;bottom:20px;width:272px;';
   root.innerHTML = `
     <div class="keel-label" style="margin-bottom:2px;">SCORE</div>
     <div data-val class="keel-value amber" style="font-size:44px;">0</div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:7px;">
-      <div data-mult class="keel-pill" style="background:rgba(91,227,155,0.16);border-color:rgba(91,227,155,0.5);color:#5BE39B;">BALANCED ×1</div>
-      <div data-best style="font:700 11px/1 var(--font);letter-spacing:.12em;color:#8FA3B8;margin-left:auto;">BEST 0</div>
+      <div data-mult class="keel-pill" style="background:rgba(91,227,155,0.16);border-color:rgba(91,227,155,0.5);color:#5BE39B;padding:4px 8px;font-size:11px;">BALANCED ×1</div>
+      <div data-best style="font:700 10px/1 var(--font);letter-spacing:.10em;color:#8FA3B8;margin-left:auto;white-space:nowrap;">BEST 0</div>
     </div>`;
   const val = root.querySelector('[data-val]');
   const mult = root.querySelector('[data-mult]');
