@@ -1,126 +1,9 @@
 // Mesher: face-culled, merged BufferGeometry per 16x16 chunk, canvas-drawn texture atlas.
 import * as THREE from '../vendor/three.module.min.js';
 import { BLOCK, BLOCKS, isSolid } from './block-types.js';
+import { buildBlockAtlas, TILES } from './world/block-textures.js';
 
 const CHUNK = 16;
-const TILE = 16;
-const BLOCKS_COUNT = 12;
-const TILES = BLOCKS_COUNT * 2; // top + side per block
-
-function rngFor(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function hexToRgb(hex) { return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]; }
-
-function topColorFor(id) {
-  if (id === BLOCK.MOSS) return [160, 215, 70];
-  if (id === BLOCK.LEAVES) return [60, 170, 120];
-  if (id === BLOCK.SAND) return [225, 210, 140];
-  const info = BLOCKS[id];
-  const base = (info && info.colors && info.colors[0]) || 0x888888;
-  const [r, g, b] = hexToRgb(base);
-  return [Math.min(255, r + 40), Math.min(255, g + 50), Math.min(255, b + 25)];
-}
-
-function buildAtlas() {
-  const canvas = document.createElement('canvas');
-  canvas.width = TILES * TILE;
-  canvas.height = TILE;
-  const ctx = canvas.getContext('2d');
-  const emCanvas = document.createElement('canvas');
-  emCanvas.width = TILES * TILE;
-  emCanvas.height = TILE;
-  const ectx = emCanvas.getContext('2d');
-  ectx.fillStyle = '#000000';
-  ectx.fillRect(0, 0, emCanvas.width, emCanvas.height);
-
-  for (let tile = 0; tile < TILES; tile++) {
-    const id = Math.floor(tile / 2);
-    const isTop = (tile % 2 === 0);
-    const info = BLOCKS[id];
-    const ox = tile * TILE;
-    if (!info || id === BLOCK.AIR) {
-      ctx.fillStyle = 'rgba(0,0,0,0)';
-      ctx.fillRect(ox, 0, TILE, TILE);
-      continue;
-    }
-    const r = rngFor(id * 997 + (isTop ? 1 : 2));
-    const base = isTop ? topColorFor(id) : hexToRgb(info.colors[0] ?? 0x888888);
-    const [br, bg, bb] = base;
-    for (let y = 0; y < TILE; y++) {
-      for (let x = 0; x < TILE; x++) {
-        const v = r();
-        const ci = Math.floor(v * (info.colors.length || 1));
-        const c = isTop ? base : hexToRgb(info.colors[ci] ?? info.colors[0]);
-        const [cr, cg, cb] = c;
-        const shade = 0.85 + (r() - 0.5) * 0.3;
-        ctx.fillStyle = `rgb(${Math.round(cr * shade)},${Math.round(cg * shade)},${Math.round(cb * shade)})`;
-        ctx.fillRect(ox + x, y, 1, 1);
-      }
-    }
-    // tufts for moss top
-    if (isTop && id === BLOCK.MOSS) {
-      for (let i = 0; i < 12; i++) {
-        const x = Math.floor(r() * TILE);
-        const y = Math.floor(r() * TILE);
-        ctx.fillStyle = `rgb(${60 + Math.floor(r() * 40)},${140 + Math.floor(r() * 60)},${40 + Math.floor(r() * 30)})`;
-        ctx.fillRect(ox + x, y, 1, 1);
-      }
-    }
-    // grain for driftwood side
-    if (!isTop && id === BLOCK.DRIFTWOOD) {
-      for (let y = 0; y < TILE; y++) {
-        if (r() < 0.3) {
-          ctx.fillStyle = 'rgba(0,0,0,0.25)';
-          ctx.fillRect(ox, y, TILE, 1);
-        }
-      }
-    }
-    // speckles
-    for (let i = 0; i < 18; i++) {
-      const x = Math.floor(r() * TILE);
-      const y = Math.floor(r() * TILE);
-      const c = info.colors[Math.floor(r() * info.colors.length)] ?? info.colors[0];
-      const [cr, cg, cb] = hexToRgb(c);
-      ctx.fillStyle = `rgb(${Math.min(255, cr + 30)},${Math.min(255, cg + 30)},${Math.min(255, cb + 30)})`;
-      ctx.fillRect(ox + x, y, 1, 1);
-    }
-    ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(ox, 0, TILE, 1);
-    ctx.fillRect(ox, TILE - 1, TILE, 1);
-    ctx.fillRect(ox, 0, 1, TILE);
-    ctx.fillRect(ox + TILE - 1, 0, 1, TILE);
-
-    if (info.emissive) {
-      const [er, eg, eb] = hexToRgb(info.emissive);
-      for (let y = 4; y < 12; y++) {
-        for (let x = 4; x < 12; x++) {
-          const d = Math.hypot(x - 7.5, y - 7.5);
-          const a = Math.max(0, 1 - d / 5);
-          ctx.fillStyle = `rgba(${er},${eg},${eb},${0.5 + a * 0.5})`;
-          ctx.fillRect(ox + x, y, 1, 1);
-          ectx.fillStyle = `rgb(${Math.round(er * a)},${Math.round(eg * a)},${Math.round(eb * a)})`;
-          ectx.fillRect(ox + x, y, 1, 1);
-        }
-      }
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const emTex = new THREE.CanvasTexture(emCanvas);
-  emTex.magFilter = THREE.NearestFilter;
-  emTex.minFilter = THREE.NearestFilter;
-  return { tex, emTex };
-}
 
 const FACES = [
   { dir: [1, 0, 0], corners: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], uvs: [[1, 1], [1, 0], [0, 0], [0, 1]], top: false },
@@ -131,10 +14,15 @@ const FACES = [
   { dir: [0, 0, -1], corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], uvs: [[0, 1], [1, 1], [1, 0], [0, 0]], top: false },
 ];
 
+const FACE_SHADE = {
+  '1,0,0': 0.90, '-1,0,0': 0.80, '0,1,0': 1.00,
+  '0,-1,0': 0.62, '0,0,1': 0.94, '0,0,-1': 0.75,
+};
+
 export function createChunkMesher(world) {
-  const { tex, emTex } = buildAtlas();
+  const { tex, emTex } = buildBlockAtlas();
   const material = new THREE.MeshStandardMaterial({
-    map: tex, emissiveMap: emTex, emissive: 0xffffff, emissiveIntensity: 0.9,
+    map: tex, emissiveMap: emTex, emissive: 0xffffff, emissiveIntensity: 1.15,
     roughness: 0.85, metalness: 0.05, vertexColors: true,
   });
   // flat material used by WEIGHT VIEW so the tint is not muddied by the atlas
@@ -196,7 +84,7 @@ export function createChunkMesher(world) {
     }
     // also diagonal
     if (hasBlock(px + dx, py + dy, pz) && hasBlock(px + dx, py, pz) && hasBlock(px, py + dy, pz)) solid += 1;
-    const ao = 1 - Math.min(0.65, solid * 0.18);
+    const ao = 1 - Math.min(0.52, solid * 0.17);
     return ao;
   }
 
@@ -242,8 +130,9 @@ export function createChunkMesher(world) {
               const v = vv;
               uvs.push(u, v);
               const ao = aoAt(x, y, z, face.dir, face.corners[i]);
-              const sh = cf * ao;
-              if (wt) colors.push(wt[0] * (0.55 + 0.45 * ao), wt[1] * (0.55 + 0.45 * ao), wt[2] * (0.55 + 0.45 * ao));
+              const faceShade = FACE_SHADE[face.dir.join(',')];
+              const sh = cf * ao * faceShade;
+              if (wt) colors.push(wt[0] * (0.5 + 0.5 * ao * faceShade), wt[1] * (0.5 + 0.5 * ao * faceShade), wt[2] * (0.5 + 0.5 * ao * faceShade));
               else colors.push(sh, sh, sh);
             }
             indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
