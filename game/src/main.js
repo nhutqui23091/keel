@@ -11,6 +11,7 @@ import { createTitleScreen } from './ui/title-screen.js';
 import { createWeightView } from './ui/weight-view.js';
 import { createWorldLabels } from './ui/world-labels.js';
 import { createAvatar } from './player-avatar.js';
+import { createShipwright } from './campaign/shipwright.js';
 import { createCreatureMood } from './creature/creature-mood.js';
 import { createBuildOrders } from './campaign/build-orders.js';
 import { LEGS, legName } from './campaign/voyage-route.js';
@@ -148,6 +149,12 @@ scene.add(waveRing);
 // creature: the voxel giant that carries the island (shell dome, head, flippers, tail)
 const giant = createGiant({ scene: islandRoot });
 const avatar = createAvatar({ parent: islandRoot });
+const shipwright = createShipwright({ islandRoot });
+shipwright.onBuy(({ id, owned }) => {
+  if (id !== 'stormlamp') setTiltSensitivity(1 - 0.07 * (owned - (shipwright.bought.has('stormlamp') ? 1 : 0)));
+  hud.banner.show('RIGGED ⚙', id === 'stormlamp' ? 'STORM LAMP RAISED' : 'THE KEEL BITES BACK', 3, '#FFC857');
+  audio.chime();
+});
 const creature = giant.group;
 const creatureBoxes = giant.boxes;
 
@@ -224,6 +231,7 @@ function showPopup(text) {
 const crateGlows = [];
 let cratesOpened = 0;
 let brassEarned = 0;
+let brassWallet = 0;
 
 function placeCrateAt(x, z) {
   let y = 0;
@@ -271,6 +279,7 @@ function openCrate(x, y, z) {
   runStats.crates += 75;
   cratesOpened++;
   brassEarned += 2;
+  brassWallet += 2;
   player.addInventory(5, 2);
   player.addInventory(6, 1);
   player.addInventory(8, 2);
@@ -601,6 +610,7 @@ window.addEventListener('keydown', e => {
       screens.hide();
     }
   }
+  if (e.code === 'KeyB' && gameState === STATE.PLAYING) { shipwright.toggle(); return; }
   if (e.code === 'KeyR' && (gameState === STATE.GAMEOVER || gameState === STATE.WIN || gameState === STATE.PAUSED)) {
     restart();
   }
@@ -794,6 +804,7 @@ function loop(now) {
       hudBase.tiltDeg = shotHud.tiltDeg;
     }
     hud.update(hudBase);
+    shipwright.update({ brass: brassWallet, visible: shipwright.open });
     if (weightView.on) weightView.sync(mesher, { tiltX: tiltNow.tiltX, tiltZ: tiltNow.tiltZ, comX: comNow.x, comZ: comNow.z });
 
     if (moodRes.mood !== lastBubbleMood) {
@@ -915,6 +926,8 @@ if (__dbg || shotParam) {
 }
 if (__dbg) {
   window.__spawnCrates = (n) => spawnSalvageCrates(n);
+  window.__brass = (n) => { brassWallet += n; brassEarned += n; shipwright.update({ brass: brassWallet, visible: true }); };
+  window.__shipwright = shipwright;
   window.breakBlockAt = (x, y, z) => player.breakBlockAt(x, y, z);
   window.placeBlockAt = (x, y, z, s) => player.placeBlockAt(x, y, z, s);
 }

@@ -7,8 +7,8 @@ export function createAvatar({ parent }) {
   const group = new THREE.Group();
   group.name = 'keeper';
 
-  const coat = new THREE.MeshStandardMaterial({ color: 0x3c6e8f, roughness: 0.85 });
-  const coatDark = new THREE.MeshStandardMaterial({ color: 0x2a5069, roughness: 0.9 });
+  const coat = new THREE.MeshStandardMaterial({ color: 0x6b4a2f, roughness: 0.9 });
+  const coatDark = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.95 });
   const skin = new THREE.MeshStandardMaterial({ color: 0xe0b088, roughness: 0.8 });
   const boot = new THREE.MeshStandardMaterial({ color: 0x2a2320, roughness: 0.95 });
   const brass = new THREE.MeshStandardMaterial({ color: 0xc8951e, roughness: 0.45, metalness: 0.4, emissive: 0x3a2600, emissiveIntensity: 0.6 });
@@ -75,7 +75,7 @@ export function createAvatar({ parent }) {
   }));
   lanternGlow.scale.setScalar(1.5);
   lantern.add(lanternGlow);
-  const lanternLight = new THREE.PointLight(0xffc46a, 1.6, 7, 2);
+  const lanternLight = new THREE.PointLight(0xffc46a, 3.2, 10, 2);
   lantern.add(lanternLight);
   armL.add(lantern);
   group.add(armL);

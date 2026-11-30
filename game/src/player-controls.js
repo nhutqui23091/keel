@@ -697,6 +697,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       const back = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
       const goalDir = back.clone().multiplyScalar(5.2).add(new THREE.Vector3(0, 1.5 - pitch * 2.4, 0));
       const len = goalDir.length(); goalDir.normalize();
+      camRay.camera = camera;
       camRay.set(pivot, goalDir); camRay.far = len + 0.4;
       const hits = camRay.intersectObject(islandRoot, true);
       let d = len;
