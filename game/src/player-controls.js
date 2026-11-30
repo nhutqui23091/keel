@@ -43,6 +43,8 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   let mining = false;
   let mineTarget = null;
   let mineProgress = 0;
+  let placeHeld = false;
+  let placeCooldown = 0;
 
   // outline mesh (exactly one 1x1x1 block box, aligned to grid)
   const outlineGeo = new THREE.BoxGeometry(1, 1, 1);
@@ -274,8 +276,16 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       const i = +e.code.slice(5) - 1;
       if (i >= 0 && i < HOTBAR_BLOCKS.length) { selectedSlot = i; updateHotbar(); }
     }
+    if (e.code === 'KeyF' && !e.repeat && (locked || clickHintEnabled)) {
+      placeHeld = true;
+      placeBlock();
+      placeCooldown = 0.25;
+    }
   });
-  window.addEventListener('keyup', e => keys.delete(e.code));
+  window.addEventListener('keyup', e => {
+    keys.delete(e.code);
+    if (e.code === 'KeyF') placeHeld = false;
+  });
   canvas.addEventListener('wheel', e => {
     e.preventDefault();
     selectedSlot = (selectedSlot + (e.deltaY > 0 ? 1 : -1) + 8) % 8;
@@ -284,6 +294,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   canvas.addEventListener('click', () => { if (!locked) requestLock(); });
   document.addEventListener('pointerlockchange', () => {
     locked = document.pointerLockElement === canvas;
+    if (!locked) { mining = false; placeHeld = false; }
     syncLockHint();
   });
   document.addEventListener('mousemove', e => {
@@ -296,13 +307,18 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
   canvas.addEventListener('mousedown', e => {
     if (!locked) { requestLock(); return; }
     if (e.button === 0) mining = true;
+    if (e.button === 2) {
+      placeHeld = true;
+      placeBlock();
+      placeCooldown = 0.25;
+    }
   });
   window.addEventListener('mouseup', e => {
     if (e.button === 0) { mining = false; mineProgress = 0; mineTarget = null; }
+    if (e.button === 2) placeHeld = false;
   });
   canvas.addEventListener('contextmenu', e => {
     e.preventDefault();
-    if (locked) placeBlock();
   });
 
   function isSolidLocal(x, y, z) {
@@ -586,6 +602,13 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       mineProgress = 0;
       mineTarget = null;
       hideCrack();
+    }
+
+    // held place (RMB or F) repeats four times a second
+    if (placeCooldown > 0) placeCooldown = Math.max(0, placeCooldown - dt);
+    if (placeHeld && placeCooldown === 0) {
+      placeBlock();
+      placeCooldown = 0.25;
     }
 
     // ghost preview of tilt change if placed (skipped while a shot locks the ghost)
