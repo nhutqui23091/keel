@@ -292,7 +292,7 @@ function placeCrateAt(x, z) {
   world.rev = (world.rev || 0) + 1;
   if (mesher && mesher.rebuildAt) mesher.rebuildAt(x, y, z);
   const glow = new THREE.Mesh(
-    new THREE.BoxGeometry(0.34, 0.34, 0.34),
+    new THREE.BoxGeometry(0.62, 0.62, 0.62),
     new THREE.MeshBasicMaterial({ color: 0xffd27f, transparent: true, opacity: 0.9 }),
   );
   glow.position.set(x + 0.5, y + 1.45, z + 0.5);
@@ -388,9 +388,8 @@ if (shotParam) {
   if (shotParam === '1') {
     screens.hide();
     
-    placeCrateAt(16, 10);
-    placeCrateAt(10, 15);
-    placeCrateAt(21, 3);
+    placeCrateAt(16, 22);
+    placeCrateAt(24, 12);
     player.showGhost('+2.8\u00b0', '#e74c3c');
     camera.position.set(48, 4, 32);
     camera.lookAt(8, 8, 0);
