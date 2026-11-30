@@ -132,6 +132,9 @@ scene.add(beamLight);
 const ringGeo = new THREE.TorusGeometry(6, 0.35, 12, 48);
 const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.6 });
 const ring = new THREE.Mesh(ringGeo, ringMat);
+const underLight = new THREE.PointLight(0xffc07a, 0, 60, 1.6);
+underLight.position.set(0, -8, 0);
+islandRoot.add(underLight);
 ring.rotation.x = Math.PI / 2;
 scene.add(ring);
 
@@ -432,6 +435,7 @@ if (shotParam) {
     player.setUiVisible(false);
     forceTilt(35);
     islandRoot.rotation.x = 52 * Math.PI / 180;
+    underLight.intensity = 2.8;
     maxTilt = 52;
     maxH = 23;
     runStats.height = 620;
@@ -707,6 +711,7 @@ function loop(now) {
       capsizeStart = lastElapsed;
       capsizeTimer = 0;
       shakeAmount = 1.4;
+      underLight.intensity = 3.2;
       audio.roar();
       vignette.style.opacity = '0.85';
       const timeBonus = Math.floor(lastElapsed) * 3;
@@ -837,6 +842,7 @@ function loop(now) {
       islandRoot.rotation.x += dt * 1.3;
       if (Math.random() < 0.35) shedLooseBlock(world, mesher, audio);
       shakeAmount = Math.max(shakeAmount, 0.9);
+      underLight.intensity = Math.max(0, underLight.intensity - dt * 1.2);
       if (capsizeTimer >= 2.0) {
         gameState = STATE.GAMEOVER;
         if (score > best) { best = Math.floor(score); localStorage.setItem('keel_best_' + currentDifficulty, String(best)); updateScoreUI(); }
