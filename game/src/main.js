@@ -368,7 +368,6 @@ let tipTraceIndex = -1;
 let portMass = 0;
 let starMass = 0;
 let diveOver18 = false;
-if (shotParam) window.__dbg = { world, player, avatar, camera, islandRoot, creature, ghost: worldLabels };
 
 // cover props: the ghost block under the keeper's hand and rocks breaking the water
 function addGhostBlock(x, y, z) {
