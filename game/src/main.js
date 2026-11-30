@@ -15,29 +15,17 @@ import { createBuildOrders } from './campaign/build-orders.js';
 import { LEGS, legName } from './campaign/voyage-route.js';
 import { createAudio } from './audio-synth.js';
 import { createScreens } from './screens.js';
+import { createSkyAndLight } from './world/sky-and-light.js';
 
 const canvas = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0xf0c8a0, 0.006);
-
-// dusk sky gradient
-const skyCanvas = document.createElement('canvas');
-skyCanvas.width = 2; skyCanvas.height = 512;
-const sctx = skyCanvas.getContext('2d');
-const grad = sctx.createLinearGradient(0, 0, 0, 512);
-grad.addColorStop(0, '#ffd27f');
-grad.addColorStop(0.3, '#ff9a5a');
-grad.addColorStop(0.6, '#e07a5a');
-grad.addColorStop(1, '#6a4a6a');
-sctx.fillStyle = grad; sctx.fillRect(0, 0, 2, 512);
-const skyTex = new THREE.CanvasTexture(skyCanvas);
-scene.background = skyTex;
+const sky = createSkyAndLight(scene, renderer);
 
 const params = new URLSearchParams(location.search);
 const shotParam = params.get('shot');
@@ -61,21 +49,11 @@ let currentDifficulty = difficultyParam in DIFFICULTIES ? difficultyParam : 'ope
 let selectedDifficulty = currentDifficulty;
 let selectedSeedType = seedParam ? 'random' : 'daily';
 let selectedSeed = (selectedSeedType === 'daily') ? dailySeed : (seedParam ? +seedParam : randomSeed);
-if (shotParam) { selectedSeed = 12345; selectedSeedType = 'daily'; }
+if (shotParam) { selectedSeed = shotParam === '4' ? dailySeed : 12345; selectedSeedType = 'daily'; }
 let loadedDifficulty = currentDifficulty;
 setTiltSensitivity(DIFFICULTIES[currentDifficulty].tiltSens);
 
-const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 300);
-
-const hemi = new THREE.HemisphereLight(0xffb088, 0x2a3a4a, 0.85);
-scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffd2a0, 1.35);
-sun.position.set(50, 40, -20);
-sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
-const sc = sun.shadow.camera;
-sc.near = 1; sc.far = 200; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70;
-scene.add(sun);
+const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 340);
 
 const world = generateIsland({ seed, radius: 28 });
 const mesher = createChunkMesher(world);
@@ -140,17 +118,28 @@ document.body.appendChild(capsizePanel);
 banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);color:#fff;font:900 56px/1.05 sans-serif;text-shadow:0 0 6px #000,0 0 6px #000,2px 2px 10px #000;-webkit-text-stroke:2px #000;z-index:8;pointer-events:none;display:none;text-align:center;letter-spacing:2px;';
 document.body.appendChild(banner);
 
-// golden beam goal
-const beamGeo = new THREE.CylinderGeometry(2.4, 2.4, 56, 24, 1, true);
-const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.9, side: THREE.DoubleSide });
-const beamCoreGeo = new THREE.CylinderGeometry(0.9, 0.9, 56, 16, 1, true);
-const beamCoreMat = new THREE.MeshBasicMaterial({ color: 0xfff2a0, transparent: true, opacity: 0.96, side: THREE.DoubleSide });
-const beamCore = new THREE.Mesh(beamCoreGeo, beamCoreMat);
-scene.add(beamCore);
-const beamLight = new THREE.PointLight(0xffd700, 6, 90);
-scene.add(beamLight);
+// golden beam goal: a thin, soft, additive column that fades out upward
+const beamCanvas = document.createElement('canvas');
+beamCanvas.width = 4; beamCanvas.height = 128;
+const bctx = beamCanvas.getContext('2d');
+const bg = bctx.createLinearGradient(0, 128, 0, 0);
+bg.addColorStop(0, 'rgba(255,214,120,0.85)');
+bg.addColorStop(0.25, 'rgba(255,205,110,0.5)');
+bg.addColorStop(0.62, 'rgba(255,196,96,0.22)');
+bg.addColorStop(1, 'rgba(255,190,90,0)');
+bctx.fillStyle = bg; bctx.fillRect(0, 0, 4, 128);
+const beamTex = new THREE.CanvasTexture(beamCanvas);
+beamTex.colorSpace = THREE.SRGBColorSpace;
+const beamGeo = new THREE.CylinderGeometry(0.62, 1.15, 58, 18, 1, true);
+const beamMat = new THREE.MeshBasicMaterial({
+  map: beamTex, transparent: true, opacity: 0.32, side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
+});
 const beam = new THREE.Mesh(beamGeo, beamMat);
+beam.renderOrder = 3;
 scene.add(beam);
+const beamLight = new THREE.PointLight(0xffd700, 1.6, 42, 2);
+scene.add(beamLight);
 const ringGeo = new THREE.TorusGeometry(6, 0.35, 12, 48);
 const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.6 });
 const ring = new THREE.Mesh(ringGeo, ringMat);
@@ -532,7 +521,7 @@ if (shotParam) {
     camera.lookAt(-2, 6, 0);
     shotHud = {
       leg: 3, tiltDeg: 20.5, mood: 'DIVING',
-      diveCountdown: 96, nextDiveInterval: 120,
+      diveCountdown: 12, nextDiveInterval: 120,
       score: 3180, best: 1131, multiplier: 1, stars: 1,
       port: 288, starboard: 265,
       comX: 4, comZ: 0, tiltX: -0.36, tiltZ: 0.05,
@@ -1019,10 +1008,10 @@ function loop(now) {
 
   // golden beam
   const targetH = tide.seaLevel + 24;
-  beam.position.set(0, tide.seaLevel + 20, 0);
-  beamCore.position.set(0, tide.seaLevel + 20, 0);
+  beam.position.set(0, tide.seaLevel + 22, 0);
   beamLight.position.set(0, tide.seaLevel + 2, 0);
   ring.position.set(0, targetH, 0);
+  sky.update(dt, t, camera);
 
   if (gameState === STATE.TITLE) {
     const r = shotParam === '4' ? 44 : 62;

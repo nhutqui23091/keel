@@ -28,13 +28,14 @@ export function createGiantPanel() {
     <div data-line style="font:600 11px/1.35 var(--font);color:#8FA3B8;margin-top:6px;min-height:15px;">Barely awake.</div>
     <div data-ladder style="display:flex;gap:4px;margin-top:8px;"></div>
     <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:baseline;">
-      <div class="keel-label" style="margin:0;font-size:11px;">DIVES IN</div>
+      <div data-tlabel class="keel-label" style="margin:0;font-size:11px;">DIVES IN</div>
       <div data-timer style="font:800 17px/1 var(--font);color:#F2F5F8;font-variant-numeric:tabular-nums;">0:45</div>
     </div>
     <div data-bar class="keel-bar" style="height:5px;margin-top:5px;"><span style="width:60%;"></span></div>`;
   const moodEl = root.querySelector('[data-mood]');
   const lineEl = root.querySelector('[data-line]');
   const timerEl = root.querySelector('[data-timer]');
+  const timerLabel = root.querySelector('[data-tlabel]');
   const barEl = root.querySelector('[data-bar] > span');
   const iris = root.querySelector('[data-iris]');
   const pupil = root.querySelector('[data-pupil]');
@@ -42,8 +43,8 @@ export function createGiantPanel() {
   const ladderBox = root.querySelector('[data-ladder]');
   const chips = LADDER.map((m) => {
     const c = document.createElement('div');
-    c.style.cssText = 'flex:1;text-align:center;font:800 8px/1.1 var(--font);letter-spacing:.10em;padding:4px 1px;border-radius:5px;background:rgba(255,255,255,0.06);color:#8FA3B8;';
-    c.textContent = m.label.slice(0, 4);
+    c.style.cssText = 'flex:1;text-align:center;font:800 7.5px/1.1 var(--font);letter-spacing:.02em;padding:5px 1px;border-radius:5px;background:rgba(255,255,255,0.06);color:#8FA3B8;white-space:nowrap;';
+    c.textContent = m.label;
     ladderBox.appendChild(c);
     return { el: c, id: m.id };
   });
@@ -58,6 +59,7 @@ export function createGiantPanel() {
       lineEl.textContent = info.line;
       const secs = Math.max(0, Math.ceil(diveIn));
       timerEl.textContent = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+      if (timerLabel) timerLabel.textContent = mood === 'DIVING' ? 'SURFACES IN' : 'DIVES IN';
       timerEl.style.color = secs <= 10 ? '#FF5A5F' : '#F2F5F8';
       barEl.style.width = Math.max(0, Math.min(100, (diveIn / (diveInterval || 120)) * 100)) + '%';
       barEl.style.background = secs <= 10 ? '#FF5A5F' : '#FFC857';
