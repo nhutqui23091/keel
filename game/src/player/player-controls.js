@@ -379,43 +379,25 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     return null;
   }
 
+  // the aimed block edit: a raycast picks the cell, then the same path the
+  // scripted scenes use does the work
   function placeBlock() {
     const hit = raycast();
     if (!hit) return;
-    const nx = hit.x + hit.normal.x;
-    const ny = hit.y + hit.normal.y;
-    const nz = hit.z + hit.normal.z;
-    if (isSolid(world.blocks.get(`${nx},${ny},${nz}`))) return;
-    const id = HOTBAR_BLOCKS[selectedSlot];
-    if (inventory[selectedSlot] <= 0) return;
-    // collision check
-    const pMin = new THREE.Vector3(position.x - HX, position.y - HY, position.z - HZ);
-    const pMax = new THREE.Vector3(position.x + HX, position.y + HY, position.z + HZ);
-    const bMin = new THREE.Vector3(nx, ny, nz);
-    const bMax = new THREE.Vector3(nx + 1, ny + 1, nz + 1);
-    const overlap = !(bMax.x <= pMin.x || bMin.x >= pMax.x ||
-      bMax.y <= pMin.y || bMin.y >= pMax.y ||
-      bMax.z <= pMin.z || bMin.z >= pMax.z);
-    if (overlap) return;
-    world.blocks.set(`${nx},${ny},${nz}`, id);
-    world.rev = (world.rev || 0) + 1;
-    if (mesher && mesher.rebuildAt) mesher.rebuildAt(nx, ny, nz);
-    markDirty(world, `${nx},${ny},${nz}`, id, 0);
-    inventory[selectedSlot]--;
-    updateHotbar();
-    if (onPlace) onPlace(id);
-    if (id === BLOCK.LANTERN && getTargetHeight && onWin && ny >= getTargetHeight()) onWin();
+    const nx = hit.x + hit.normal.x, ny = hit.y + hit.normal.y, nz = hit.z + hit.normal.z;
+    if (!placeBlockAt(nx, ny, nz)) return;
+    if (HOTBAR_BLOCKS[selectedSlot] === BLOCK.LANTERN && getTargetHeight && onWin && ny >= getTargetHeight()) onWin();
   }
 
   function breakBlockAt(x, y, z) {
-    if (!isSolid(world.blocks.get(`${x},${y},${z}`))) return false;
-    const t = world.blocks.get(`${x},${y},${z}`);
-    const __t2 = world.blocks.get(`${x},${y},${z}`);
-    world.blocks.delete(`${x},${y},${z}`);
+    const key = `${x},${y},${z}`;
+    const t = world.blocks.get(key);
+    if (!isSolid(t)) return false;
+    world.blocks.delete(key);
     world.rev = (world.rev || 0) + 1;
     spawnBreakParticles(x, y, z, t);
     if (mesher && mesher.rebuildAt) mesher.rebuildAt(x, y, z);
-    markDirty(world, `${x},${y},${z}`, 0, __t2);
+    markDirty(world, key, 0, t);
     const slot = HOTBAR_BLOCKS.indexOf(t);
     if (slot >= 0) { inventory[slot]++; updateHotbar(); }
     if (onMine) onMine(t, x, y, z);

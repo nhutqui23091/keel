@@ -1,27 +1,37 @@
-// KEEL entry point: lit 3D scene, generated island (chunked), ocean, sky, controls, loop.
+// KEEL entry point. Imports run in the order the dossier is read, systems first:
+//   balance/keel-balance.js    torque, tilt, the shed and the capsize check
+//   balance/dive-tide.js       the swell clock: dives, sea level, the trough
+//   creature/creature-mood.js  the giant's temper: dozing, restless, bucking
+//   campaign/voyage-route.js   the eight legs and their names
+//   campaign/build-orders.js   the three orders a leg asks of the keeper
+//   campaign/shipwright.js     the rig that raises the spire and hauls crates
+//   ui/capsize-report.js       the card a finished run is graded on
+//   ui/weight-view.js          the torque readout behind tab
+// then world/, the leviathan, the player, the rest of the ui, core/ and last
+// core/shot-scenes.js, which only ever drives those systems from outside.
 import * as THREE from '../vendor/three.module.min.js';
-import { BLOCK, BLOCKS, colorsOf, isSolid, weightOf } from './world/block-types.js';
+import { updateTilt, checkCapsize, shedLooseBlock, setTiltSensitivity, initWorldTotals, markDirty, computeCenterOfMass, getTilt } from './balance/keel-balance.js';
+import { createDiveTide } from './balance/dive-tide.js';
+import { createCreatureMood } from './creature/creature-mood.js';
+import { LEGS, legName } from './campaign/voyage-route.js';
+import { createBuildOrders } from './campaign/build-orders.js';
+import { createShipwright } from './campaign/shipwright.js';
+import { createCapsizeReport } from './ui/capsize-report.js';
+import { createWeightView } from './ui/weight-view.js';
+import { BLOCK, BLOCKS, isSolid, weightOf } from './world/block-types.js';
 import { generateIsland } from './world/world-gen.js';
 import { createSea } from './world/sea.js';
 import { createSkyAndLight } from './world/sky-and-light.js';
-import { createGiant } from './creature/giant-body.js';
 import { createChunkMesher } from './world/chunk-mesher.js';
+import { createFx } from './world/fx.js';
+import { createGiant } from './creature/giant-body.js';
 import { createPlayerControls } from './player/player-controls.js';
-import { updateTilt, checkCapsize, shedLooseBlock, setTiltSensitivity, initWorldTotals, markDirty, computeCenterOfMass, getTilt } from './balance/keel-balance.js';
-import { createDiveTide } from './balance/dive-tide.js';
+import { createAvatar } from './player/player-avatar.js';
 import { createHud } from './ui/hud.js';
 import { createTitleScreen } from './ui/title-screen.js';
-import { createWeightView } from './ui/weight-view.js';
 import { createWorldLabels } from './ui/world-labels.js';
-import { createAvatar } from './player/player-avatar.js';
-import { createShipwright } from './campaign/shipwright.js';
-import { createCreatureMood } from './creature/creature-mood.js';
-import { createBuildOrders } from './campaign/build-orders.js';
-import { LEGS, legName } from './campaign/voyage-route.js';
 import { createAudio } from './core/audio-synth.js';
 import { createScreens } from './core/screens.js';
-import { createCapsizeReport } from './ui/capsize-report.js';
-import { createFx } from './world/fx.js';
 import { setupShotScene, shotSeed } from './core/shot-scenes.js';
 
 const canvas = document.getElementById('stage');
