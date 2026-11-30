@@ -222,8 +222,15 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       const n = inventory[i];
       if (el.count !== n) {
         el.count = n;
-        el.countEl.textContent = `x${n}`;
-        el.countEl.style.opacity = n > 0 ? '1' : '0.45';
+        if (n > 0) {
+          el.countEl.textContent = `x${n}`;
+          el.countEl.style.opacity = '1';
+        } else {
+          const where = (id === BLOCK.BRASS || id === BLOCK.FLOAT_MOSS) ? 'in crates'
+            : (id === BLOCK.CORAL) ? 'on the shore' : '';
+          el.countEl.textContent = where || 'x0';
+          el.countEl.style.opacity = '0.6';
+        }
       }
       if (el.weight !== info.weight) {
         el.weight = info.weight;
