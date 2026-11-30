@@ -18,17 +18,17 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x9a7ab0, 0.007);
+scene.fog = new THREE.FogExp2(0xf0c8a0, 0.006);
 
 // dusk sky gradient
 const skyCanvas = document.createElement('canvas');
 skyCanvas.width = 2; skyCanvas.height = 512;
 const sctx = skyCanvas.getContext('2d');
 const grad = sctx.createLinearGradient(0, 0, 0, 512);
-grad.addColorStop(0, '#ff7a59');
-grad.addColorStop(0.35, '#ff9a6a');
-grad.addColorStop(0.6, '#7a5a9a');
-grad.addColorStop(1, '#2a2a5a');
+grad.addColorStop(0, '#ffd27f');
+grad.addColorStop(0.3, '#ff9a5a');
+grad.addColorStop(0.6, '#e07a5a');
+grad.addColorStop(1, '#6a4a6a');
 sctx.fillStyle = grad; sctx.fillRect(0, 0, 2, 512);
 const skyTex = new THREE.CanvasTexture(skyCanvas);
 scene.background = skyTex;
@@ -60,13 +60,21 @@ world.seaLevel = -2;
 // teal sea with foam
 const seaSeg = 96;
 const seaGeo = new THREE.PlaneGeometry(360, 360, seaSeg, seaSeg);
-const seaMat = new THREE.MeshStandardMaterial({ color: 0x1e8fa8, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.88 });
+const seaMat = new THREE.MeshStandardMaterial({ color: 0x2aa8c8, roughness: 0.18, metalness: 0.25, transparent: true, opacity: 0.86 });
 const sea = new THREE.Mesh(seaGeo, seaMat);
 sea.rotation.x = -Math.PI / 2;
 sea.position.y = -2;
 sea.receiveShadow = true;
 scene.add(sea);
 const seaVerts = seaGeo.attributes.position;
+
+// foam band at the shoreline, follows the tide
+const foamGeo = new THREE.RingGeometry(24, 32, 64);
+const foamMat = new THREE.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0.32, side: THREE.DoubleSide });
+const foam = new THREE.Mesh(foamGeo, foamMat);
+foam.rotation.x = -Math.PI / 2;
+foam.position.y = -2;
+scene.add(foam);
 
 const tide = createDiveTide();
 const hud = createHud();
@@ -581,6 +589,7 @@ function loop(now) {
   }
   seaVerts.needsUpdate = true;
   if (frame % 4 === 0) seaGeo.computeVertexNormals();
+  foam.position.y = tide.seaLevel + 0.05;
   frame++;
 
   // creature animation
