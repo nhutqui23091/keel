@@ -611,6 +611,23 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     }
   }
 
+  // The ghost label is the solver's real prediction for placing `id` at a cell;
+  // the shot scenes call the same function through previewPlacement().
+  function previewAt(px, py, pz, id) {
+    const delta = placementTiltDelta(world, { playerLocal: position, driftX: 0, driftZ: 0 }, { x: px, y: py, z: pz, type: id });
+    const text = `${BLOCKS[id].name.toUpperCase()} \u00b7 ${BLOCKS[id].weight} t \u00b7 ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}\u00b0 LIST`;
+    const color = delta < 0 ? '#5BE39B' : '#FF5A5F';
+    if (worldLabels && worldLabels.setGhost) {
+      worldLabels.setGhost(text, color, { x: px + 0.5, y: py + 1.2, z: pz + 0.5 });
+      ghost.style.display = 'none';
+    } else {
+      ghost.style.display = 'block';
+      ghost.textContent = text;
+      ghost.style.color = color;
+    }
+    return { delta, text, color };
+  }
+
   // Raycast, outline and ghost preview run once per rendered frame, not per
   // 120 Hz physics step. Mining progress is advanced with the frame delta.
   function updateInteraction(dt) {
@@ -659,20 +676,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     if (!ghostLocked) {
       const id = HOTBAR_BLOCKS[selectedSlot];
       if (inventory[selectedSlot] > 0 && hit && id) {
-        const px = hit.x + hit.normal.x;
-        const py = hit.y + hit.normal.y;
-        const pz = hit.z + hit.normal.z;
-        const delta = placementTiltDelta(world, { playerLocal: position, driftX: 0, driftZ: 0 }, { x: px, y: py, z: pz, type: id });
-        const text = `${BLOCKS[id].name.toUpperCase()} · ${BLOCKS[id].weight} t · ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}° LIST`;
-        const color = delta < 0 ? '#5BE39B' : '#FF5A5F';
-        if (worldLabels && worldLabels.setGhost) {
-          worldLabels.setGhost(text, color, { x: px + 0.5, y: py + 1.2, z: pz + 0.5 });
-          ghost.style.display = 'none';
-        } else {
-          ghost.style.display = 'block';
-          ghost.textContent = text;
-          ghost.style.color = color;
-        }
+        previewAt(hit.x + hit.normal.x, hit.y + hit.normal.y, hit.z + hit.normal.z, id);
       } else {
         if (worldLabels && worldLabels.hideGhost) worldLabels.hideGhost();
         ghost.style.display = 'none';
@@ -783,6 +787,12 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     lockHint, setUiVisible, showGhost, hideGhost, setClickHintEnabled,
     addInventory, refreshHotbar, spawnAt, spawn, washAshore,
     breakBlockAt, placeBlockAt,
+    // lock the ghost on a chosen cell and show the solver's prediction there
+    previewPlacement(x, y, z, slotIdx) {
+      ghostLocked = true;
+      const id = HOTBAR_BLOCKS[(slotIdx == null) ? selectedSlot : slotIdx];
+      return previewAt(x, y, z, id);
+    },
   };
   if (typeof window !== 'undefined') window.player = api;
   return api;

@@ -8,7 +8,7 @@ export function createScorePanel() {
     <div data-val class="keel-value amber" style="font-size:44px;">0</div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:7px;">
       <div data-mult class="keel-pill" style="background:rgba(91,227,155,0.16);border-color:rgba(91,227,155,0.5);color:#5BE39B;padding:4px 8px;font-size:11px;">BALANCED ×1</div>
-      <div data-best style="font:700 10px/1 var(--font);letter-spacing:.10em;color:#8FA3B8;margin-left:auto;white-space:nowrap;">BEST 0</div>
+      <div data-best style="font:700 10px/1 var(--font);letter-spacing:.10em;color:#8FA3B8;margin-left:auto;white-space:nowrap;">BEST \u2014</div>
     </div>`;
   const val = root.querySelector('[data-val]');
   const mult = root.querySelector('[data-mult]');
@@ -17,7 +17,8 @@ export function createScorePanel() {
 
   return {
     el: root,
-    update({ score = 0, best: bestVal = 0, multiplier = 1, balancedTime = 0 } = {}) {
+    // best is null until a run has been recorded: it reads as a dash, never a zero
+    update({ score = 0, best: bestVal = null, multiplier = 1, balancedTime = 0 } = {}) {
       const s = Math.floor(score);
       if (s !== lastScore) { lastScore = s; val.textContent = s.toLocaleString('en-US'); }
       if (multiplier !== lastMult) {
@@ -28,7 +29,10 @@ export function createScorePanel() {
         mult.style.borderColor = strong ? 'rgba(91,227,155,0.65)' : 'rgba(255,255,255,0.12)';
         mult.style.color = multiplier > 1 ? '#5BE39B' : '#8FA3B8';
       }
-      if (bestVal !== lastBest) { lastBest = bestVal; best.textContent = 'BEST ' + Math.floor(bestVal).toLocaleString('en-US'); }
+      if (bestVal !== lastBest) {
+        lastBest = bestVal;
+        best.textContent = 'BEST ' + (bestVal == null ? '\u2014' : Math.floor(bestVal).toLocaleString('en-US'));
+      }
     },
   };
 }

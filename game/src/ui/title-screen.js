@@ -54,7 +54,7 @@ export function createTitleScreen() {
         </div>
         <div style="display:flex;flex-direction:column;justify-content:center;padding:0 16px;border-radius:12px;background:rgba(8,13,22,0.72);border:1px solid rgba(255,255,255,0.15);backdrop-filter:blur(9px);">
           <div style="font:700 9px/1 var(--font);letter-spacing:.15em;color:#93A6B9;">BEST</div>
-          <div style="font:900 19px/1.1 var(--font);color:#F2F5F8;font-variant-numeric:tabular-nums;margin-top:3px;" data-best>1,131</div>
+          <div style="font:900 19px/1.1 var(--font);color:#F2F5F8;font-variant-numeric:tabular-nums;margin-top:3px;" data-best>\u2014</div>
         </div>
       </div>
     </div>
@@ -73,6 +73,7 @@ export function createTitleScreen() {
       rescale();
       if (seed != null) root.querySelector('[data-seed]').textContent = seed;
       if (best != null) root.querySelector('[data-best]').textContent = Number(best).toLocaleString('en-US');
+      else root.querySelector('[data-best]').textContent = '\u2014';
       root.style.display = 'flex';
     },
     hide() { root.style.display = 'none'; },

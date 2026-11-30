@@ -7,7 +7,7 @@ import { createSkyAndLight } from './world/sky-and-light.js';
 import { createGiant } from './creature/giant-body.js';
 import { createChunkMesher } from './world/chunk-mesher.js';
 import { createPlayerControls } from './player/player-controls.js';
-import { updateTilt, checkCapsize, shedLooseBlock, resetKeel, forceTilt, setTiltSensitivity, initWorldTotals, markDirty, computeCenterOfMass, getTilt } from './balance/keel-balance.js';
+import { updateTilt, checkCapsize, shedLooseBlock, setTiltSensitivity, initWorldTotals, markDirty, computeCenterOfMass, getTilt } from './balance/keel-balance.js';
 import { createDiveTide } from './balance/dive-tide.js';
 import { createHud } from './ui/hud.js';
 import { createTitleScreen } from './ui/title-screen.js';
@@ -22,6 +22,7 @@ import { createAudio } from './core/audio-synth.js';
 import { createScreens } from './core/screens.js';
 import { createCapsizeReport } from './ui/capsize-report.js';
 import { createFx } from './world/fx.js';
+import { setupShotScene, shotSeed } from './core/shot-scenes.js';
 
 const canvas = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -41,7 +42,7 @@ const today = new Date();
 const dailySeed = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
 const randomSeed = Math.floor(Math.random() * 1e9);
 let loadedSeed;
-if (shotParam) loadedSeed = 12345;
+if (shotParam) loadedSeed = shotSeed(shotParam, dailySeed);
 else if (seedParam) loadedSeed = +seedParam;
 else loadedSeed = dailySeed;
 let seed = loadedSeed;
@@ -55,7 +56,7 @@ let currentDifficulty = difficultyParam in DIFFICULTIES ? difficultyParam : 'ope
 let selectedDifficulty = currentDifficulty;
 let selectedSeedType = seedParam ? 'random' : 'daily';
 let selectedSeed = (selectedSeedType === 'daily') ? dailySeed : (seedParam ? +seedParam : randomSeed);
-if (shotParam) { selectedSeed = shotParam === '4' ? dailySeed : 12345; selectedSeedType = 'daily'; }
+if (shotParam) { selectedSeed = loadedSeed; selectedSeedType = 'daily'; }
 let loadedDifficulty = currentDifficulty;
 setTiltSensitivity(DIFFICULTIES[currentDifficulty].tiltSens);
 
@@ -83,31 +84,11 @@ const creatureMood = createCreatureMood();
 const buildOrders = createBuildOrders(0);
 window.weightView = weightView;
 
-const tutorialEl = document.createElement('div');
-tutorialEl.style.cssText = 'position:fixed;bottom:90px;left:50%;transform:translateX(-50%);color:#fff;font:14px sans-serif;text-shadow:0 1px 2px #000;background:rgba(0,0,0,0.45);padding:8px 14px;border-radius:8px;z-index:7;pointer-events:none;display:none;';
-document.body.appendChild(tutorialEl);
-function updateTutorial() {
-  if (gameState !== STATE.PLAYING) { tutorialEl.style.display = 'none'; return; }
-  if (tutorialStep >= 4) { tutorialEl.style.display = 'none'; return; }
-  tutorialEl.style.display = 'block';
-  tutorialEl.textContent = tutorialHints[tutorialStep];
-}
-
-const banner = document.createElement('div');
-
-// in-game hint bar (first 60s)
-const hintBar = document.createElement('div');
-hintBar.style.cssText = 'position:fixed;bottom:118px;left:50%;transform:translateX(-50%);max-width:92vw;background:rgba(8,16,28,0.8);border:2px solid rgba(255,255,255,0.55);border-radius:14px;padding:14px 26px;color:#fff;font:800 26px/1.2 sans-serif;text-shadow:0 2px 4px #000;text-align:center;z-index:7;pointer-events:none;display:none;';
-hintBar.textContent = 'Every block weighs on the creature. Tilt past 35° and you capsize.';
-document.body.appendChild(hintBar);
-
 // the capsize report: a glass card on the left, the rolled island on the right
 const capsizeReport = createCapsizeReport({
   onRetry: () => restart(),
   onNewSeed: () => { location.href = location.pathname + '?seed=' + Math.floor(Math.random() * 1e9) + '&difficulty=' + currentDifficulty; },
 });
-banner.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);color:#fff;font:900 56px/1.05 sans-serif;text-shadow:0 0 6px #000,0 0 6px #000,2px 2px 10px #000;-webkit-text-stroke:2px #000;z-index:8;pointer-events:none;display:none;text-align:center;letter-spacing:2px;';
-document.body.appendChild(banner);
 
 // golden beam goal: a thin, soft, additive column that fades out upward
 const beamCanvas = document.createElement('canvas');
@@ -168,19 +149,18 @@ const STATE = { TITLE: 'title', PLAYING: 'playing', PAUSED: 'paused', GAMEOVER: 
 let gameState = STATE.TITLE;
 
 let score = 0;
-// score is always the sum of these four lines, shown on both end screens
+// score is always the sum of these five lines, shown on both end screens
 const runStats = { height: 0, balance: 0, build: 0, crates: 0, time: 0 };
 let inRedTilt = false;
 let savedByMoss = false;
 let best = +localStorage.getItem('keel_best_' + currentDifficulty) || 0;
+let hasBest = best > 0;
 let earlyLight = false;
 let scoreTimer = 0;
 let lastSeaFloor = Math.floor(world.seaLevel);
 const initialHeight = world.maxHeight;
 let maxTilt = 0;
 let maxH = initialHeight;
-let tutorialStep = 0;
-const tutorialHints = ['Hint: hold LMB to mine a block', 'Hint: RMB / F to place a block', 'Hint: watch the keel gauge', 'Hint: reach the golden beam'];
 
 function floatMossCount() {
   let n = 0;
@@ -205,16 +185,15 @@ function breakdownHTML() {
   return `<div class="breakdown">${row('Height', runStats.height)}${row('Balance', runStats.balance)}${row('Build', runStats.build)}${row('Crates', runStats.crates)}${row('Time', runStats.time)}<div class="breakdown-total"><span>Total</span><b>${Math.floor(score)}</b></div></div><div class="badges">${badges}</div>`;
 }
 
-function updateScoreUI() {
-  const sv = document.getElementById('hud-score-val');
-  if (sv) sv.textContent = Math.floor(score);
-  const bv = document.getElementById('hud-score-best');
-  if (bv) bv.textContent = 'BEST ' + best;
+function recordBest() {
+  if (Math.floor(score) > best) {
+    best = Math.floor(score);
+    hasBest = true;
+    localStorage.setItem('keel_best_' + currentDifficulty, String(best));
+  }
 }
-updateScoreUI();
 
 function showPopup(text) {
-  if (shotParam) return;
   const p = document.createElement('div');
   p.textContent = text;
   p.style.cssText = 'position:fixed;right:12px;top:80px;color:#7fff7f;font:16px monospace;text-shadow:0 1px 2px #000;z-index:7;pointer-events:none;';
@@ -286,7 +265,6 @@ function openCrate(x, y, z) {
   player.addInventory(8, 2);
   audio.crate();
   showPopup('+CRATE 75');
-  updateScoreUI();
   removeCrateGlow(x, y, z);
 }
 
@@ -300,7 +278,6 @@ const player = createPlayerControls({
   uiLayer: hud.root,
   onWashedAshore: () => {
     score = Math.max(0, score - 20);
-    updateScoreUI();
     showPopup('-20 WASHED ASHORE');
     audio.splash();
     const p = islandRoot.localToWorld(player.position.clone());
@@ -313,11 +290,9 @@ const player = createPlayerControls({
     score += 2;
     runStats.build += 2;
     showPopup('+2');
-    updateScoreUI();
     if (type === BLOCK.CRATE) openCrate(mx, my, mz);
-    if (tutorialStep === 0) tutorialStep = 1;
   },
-  onPlace: (type) => { audio.thunk(); score += 1; runStats.build += 1; showPopup('+1'); updateScoreUI(); if (tutorialStep === 1) tutorialStep = 2; if (type === BLOCK.LANTERN) lanternLit = true; },
+  onPlace: (type) => { audio.thunk(); score += 1; runStats.build += 1; showPopup('+1'); if (type === BLOCK.LANTERN) lanternLit = true; },
 });
 
 // spawn on island edge, raised, looking across island toward sea
@@ -326,7 +301,7 @@ const spawnH = (world.heights && world.heights.get(`${spawnEdge},0`)) || 10;
 player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
 
 function renderTitle() {
-  titleScreen.show({ seed: selectedSeed, best, difficulty: selectedDifficulty });
+  titleScreen.show({ seed: selectedSeed, best: hasBest ? best : null, difficulty: selectedDifficulty });
   titleScreen.el.querySelectorAll('[data-diff]').forEach((chip) => {
     const on = chip.dataset.diff === selectedDifficulty;
     chip.style.background = on ? '#FFC857' : 'rgba(0,0,0,0.35)';
@@ -351,241 +326,6 @@ function startGame() {
   audio.ambience();
 }
 
-renderTitle();
-if (shotParam && shotParam !== '4') titleScreen.hide();
-
-// screenshot scenes
-window.__shotReady = false;
-function hideHud() {
-  hud.root.style.display = 'none';
-  hud.hint.hide();
-  hud.banner.hide();
-}
-let shotHud = null;
-let tiltTrace = [];
-let diveTrace = [];
-let tipTraceIndex = -1;
-let portMass = 0;
-let starMass = 0;
-let diveOver18 = false;
-
-// cover props: the ghost block under the keeper's hand and rocks breaking the water
-function addGhostBlock(x, y, z) {
-  const ghostBlock = new THREE.LineSegments(
-    new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1.02, 1.02)),
-    new THREE.LineBasicMaterial({ color: 0xFFC857, transparent: true, opacity: 0.95 }),
-  );
-  ghostBlock.position.set(x + 0.5, y + 0.5, z + 0.5);
-  const fill = new THREE.Mesh(
-    new THREE.BoxGeometry(0.96, 0.96, 0.96),
-    new THREE.MeshBasicMaterial({ color: 0x2c2c37, transparent: true, opacity: 0.55 }),
-  );
-  ghostBlock.add(fill);
-  islandRoot.add(ghostBlock);
-}
-
-function splashTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const x = c.getContext('2d');
-  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,0.95)');
-  g.addColorStop(0.35, 'rgba(226,248,255,0.55)');
-  g.addColorStop(0.7, 'rgba(190,235,245,0.16)');
-  g.addColorStop(1, 'rgba(160,220,240,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 64, 64);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function addTumblingBlocks() {
-  const tex = splashTexture();
-  const pal = [0x23232f, 0x2c2c37, 0x6e6a62, 0xd8c088];
-  const spots = [[24, 0.6, 19, 0.5], [27.5, 1.6, 22.5, 0.9], [30, -0.6, 25, 0.2], [22.5, -1.2, 24.5, 1.3]];
-  spots.forEach(([x, y, z, r], i) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: pal[i % pal.length], roughness: 0.9 }));
-    m.position.set(x, y, z);
-    m.rotation.set(r, r * 1.7, r * 0.6);
-    m.castShadow = true;
-    scene.add(m);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.62 }));
-    s.position.set(x + 0.4, -1.15 + i * 0.1, z + 0.3);
-    s.scale.set(3.0 - i * 0.3, 3.6 - i * 0.3, 1);
-    s.renderOrder = 4;
-    scene.add(s);
-  });
-}
-if (shotParam) {
-  // fixed seeded scenes
-  if (shotParam === '1' || shotParam === '2') {
-    const gh = (world.heights && world.heights.get('0,0')) || 8;
-    // goal spire at the beam
-    for (let y = gh; y <= gh + 6; y++) {
-      world.blocks.set(`0,${y},0`, (y === gh + 6) ? BLOCK.LANTERN : BLOCK.STONE);
-    }
-    // half-built leaning tower beside the beam
-    for (let y = gh; y <= gh + 6; y++) world.blocks.set(`6,${y},0`, (y === gh + 6) ? BLOCK.BRASS : BLOCK.STONE);
-    world.blocks.set(`5,${gh + 7},0`, BLOCK.BRASS);
-    world.blocks.set(`4,${gh + 8},0`, BLOCK.LANTERN);
-    mesher.buildAll();
-    world.rev = (world.rev || 0) + 1;
-    initWorldTotals(world);
-  }
-  if (shotParam === '1') {
-    screens.hide();
-    forceTilt(17.8);
-    ring.visible = false;
-    beam.visible = false;
-    creature.rotation.y = -1.25;
-    giant.flipperSink.L = -3.4;
-    avatar.group.scale.setScalar(2.0);
-    const gh2 = (world.heights && world.heights.get('8,19')) || 6;
-    worldLabels.setGhost('BASALT \u00b7 5 t \u00b7 +2.8\u00b0 LIST', '#FF7A5F', { x: 12.5, y: gh2 + 8.2, z: 20.5 });
-    addGhostBlock(12, gh2, 20);
-    worldLabels.setBubble('HRRMMM\u2026', { x: -29, y: 12, z: 11 });
-    addTumblingBlocks();
-    shotHud = {
-      leg: 2, tiltDeg: 17.8, mood: 'RESTLESS',
-      diveCountdown: 45, nextDiveInterval: 120,
-      score: 2450, best: 1131, multiplier: 3, stars: 2,
-      port: 312, starboard: 241,
-      comX: 11, comZ: -5, tiltX: -0.31, tiltZ: 0.06,
-      orders: [
-        { text: 'Raise the spire to 24', target: 24, reward: 150, done: true },
-        { text: 'Haul 3 brass crates', target: 3, reward: 100, done: true },
-        { text: 'Keep the list under 18\u00b0 through a dive', target: 18, reward: 100, done: false },
-      ],
-      banner: { text: 'LISTING! +4.2\u00b0', sub: '3 BLOCKS LOST', color: '#FF5A5F', seconds: 99 },
-    };
-    camera.position.set(-24, 1.5, 52);
-    camera.lookAt(0, 6.5, 0);
-    camera.rotation.z = 0;
-    gameState = STATE.PLAYING;
-    player.toggleCamera();
-    player.spawnAt(8, ((world.heights && world.heights.get('8,19')) || 6) + 1, 19, Math.PI);
-    player.hideGhost();
-  }
-  if (shotParam === '2') {
-    screens.hide();
-    forceTilt(-20.5);
-    ring.visible = false;
-    beam.visible = false;
-    vignette.style.opacity = '0';
-    weightView.set(true, mesher, { tiltX: -0.36, tiltZ: 0.05, comX: 4, comZ: 0 });
-    const debris = new THREE.Group();
-    const pal2 = [0xd8c088, 0xff6b6b, 0xb8860b, 0x7a7670, 0x6a4a2a, 0x2a2a32];
-    for (let i = 0; i < 6; i++) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: pal2[i % pal2.length], roughness: 0.9 }));
-      m.scale.setScalar(1.5);
-      m.position.set(21 - i * 2.2, 3.1 - i * 0.45, 13 - i * 1.1);
-      m.rotation.set(i * 0.6, i * 1.1, i * 0.4);
-      m.castShadow = true;
-      debris.add(m);
-    }
-    scene.add(debris);
-    camera.position.set(34, 11, 46);
-    camera.lookAt(-2, 5, 0);
-    shotHud = {
-      leg: 3, tiltDeg: 20.5, mood: 'DIVING',
-      diveCountdown: 12, nextDiveInterval: 120,
-      score: 3180, best: 1131, multiplier: 1, stars: 1,
-      port: 288, starboard: 265,
-      comX: 4, comZ: 0, tiltX: -0.36, tiltZ: 0.05,
-      orders: [
-        { text: 'Raise the spire to 27', target: 27, reward: 150, done: true },
-        { text: 'Keep the list under 18\u00b0 through a dive', target: 18, reward: 100, done: false },
-        { text: 'Haul 3 brass crates', target: 3, reward: 100, done: false },
-      ],
-      banner: { text: 'THE KEEL DIVES', sub: 'LEG 4 \u00b7 STORM GATE', color: '#4FD1C5', seconds: 99 },
-    };
-    gameState = STATE.PLAYING;
-    player.hideGhost();
-    setTimeout(() => { if (window.tide) window.tide.forceDive(); }, 200);
-  }
-  if (shotParam === '3') {
-    screens.hide();
-    hideHud();
-    player.setUiVisible(false);
-    forceTilt(35);
-    islandRoot.rotation.x = 52 * Math.PI / 180;
-    underLight.intensity = 2.8;
-    maxTilt = 52;
-    maxH = 23;
-    runStats.height = 620;
-    runStats.balance = 140;
-    runStats.build = 80;
-    runStats.crates = 150;
-    runStats.time = 141;
-    brassEarned = 6;
-    savedByMoss = true;
-    score = 1131;
-    seed = 20261130;
-    currentDifficulty = 'storm';
-    earlyLight = true;
-    updateScoreUI();
-    // the run's list trace: two dives, then the block that tipped it
-    tiltTrace.length = 0;
-    for (let i = 0; i < 120; i++) {
-      let d = 6 + Math.sin(i * 0.21) * 3 + i * 0.09;
-      if (i >= 24 && i < 40) d += 10 + Math.sin(i * 0.5) * 3;
-      if (i >= 58 && i < 74) d += 15 + Math.sin(i * 0.42) * 3;
-      if (i >= 88) d += 16 + (i - 88) * 0.62;
-      tiltTrace.push(+Math.min(52, Math.max(0, d)).toFixed(1));
-    }
-    diveTrace.length = 0; diveTrace.push(24, 58);
-    tipTraceIndex = 112;
-    portMass = 312; starMass = 241; diveOver18 = true;
-    // blocks tumbling off the rolled island
-    const debris = new THREE.Group();
-    const pal = [0x2a2a32, 0x7a7670, 0x7a5230, 0xd8c088, 0xb8860b, 0xff6b6b, 0x7fff7f];
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + 0.3;
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(1, 1, 1),
-        new THREE.MeshStandardMaterial({ color: pal[i % pal.length], roughness: 0.9 }),
-      );
-      m.scale.setScalar(1.3);
-      m.position.set(Math.cos(a) * (18 + (i % 4) * 5), 5 + (i % 6) * 2.6, Math.sin(a) * (16 + (i % 4) * 5));
-      m.rotation.set(i * 0.7, i * 1.3, i * 0.4);
-      m.castShadow = true;
-      debris.add(m);
-    }
-    scene.add(debris);
-    mesher.buildAll();
-    world.rev = (world.rev || 0) + 1;
-    initWorldTotals(world);
-    creature.rotation.y = Math.PI / 2;
-    camera.position.set(70, 10, 18);
-    camera.lookAt(-30, 5, 10);
-    vignette.style.opacity = '0.55';
-    gameState = STATE.GAMEOVER;
-    showCapsizePanel(47);
-  }
-  if (shotParam === '4') {
-    hideHud();
-    player.setUiVisible(false);
-    ring.visible = false;
-    beam.visible = false;
-    creature.rotation.y = Math.PI / 2;
-    best = 1131;
-    updateScoreUI();
-    renderTitle();
-    gameState = STATE.TITLE;
-  }
-  if (shotParam === '5') {
-    hideHud();
-    player.setUiVisible(false);
-    setTimeout(() => {
-      maxH = 24; maxTilt = 6; brassEarned = 6; savedByMoss = true; earlyLight = true;
-      runStats.height = 720; runStats.balance = 200; runStats.build = 120; runStats.crates = 225; runStats.time = 60;
-      score = 1325; seed = 20261130; currentDifficulty = 'storm'; updateScoreUI();
-      gameState = STATE.WIN;
-      screens.show(`<h1>SPIRE LIT</h1><p class="end-line">Max height ${maxH} · Max tilt ${maxTilt.toFixed(1)}° · 0s</p><p class="end-line" style="font-size:18px;opacity:0.9;">Seed ${seed} · ${DIFFICULTIES[currentDifficulty].name}</p>${breakdownHTML()}<p>Press R to restart.</p>`);
-    }, 0);
-  }
-}
-
 let last = performance.now();
 let capsizeStart = 0;
 let capsizeTimer = 0;
@@ -594,8 +334,6 @@ let frame = 0;
 let shedTimer = 0;
 let lastElapsed = 0;
 let wasDiving = false;
-let diveBannerTimer = 0;
-let lastSong = 0;
 let shakeAmount = 0;
 let balancedTime = 0;
 let massTimer = 0;
@@ -604,33 +342,69 @@ let listHeld = false;
 let diveStarted = false;
 let warnLatched = false;
 let lastBubbleMood = '';
+let lastSong = 0;
+
+// run history, recorded from the live systems and replayed on the capsize card
+const tiltTrace = [];
+const diveTrace = [];
+let tipTraceIndex = -1;
+let portMass = 0;
+let starMass = 0;
+let diveOver18 = false;
+
+renderTitle();
+
+// ---- shot scenes: staged by core/shot-scenes.js out of real systems only ----
+let cameraLock = null;
+const shotCtx = {
+  world, mesher, islandRoot, scene, camera, player, tide, giant, creatureMood, buildOrders,
+  hud, worldLabels, weightView, capsizeReport, screens, titleScreen, avatar, underLight, vignette, sea, sky,
+  seed, difficulty: DIFFICULTIES[currentDifficulty].name,
+  best: () => (hasBest ? best : null),
+  gameState: () => gameState,
+  play: () => startGame(),
+  showTitle: () => { gameState = STATE.TITLE; renderTitle(); },
+  setCamera: (pos, look, fov) => { cameraLock = { pos, look, fov }; },
+  sim: {
+    tick: (dt, opts) => stepGameplay(dt, opts),
+    place: (x, y, z, slot) => player.placeBlockAt(x, y, z, slot),
+    mine: (x, y, z) => player.breakBlockAt(x, y, z),
+    give: (slot, n) => player.addInventory(slot, n),
+    com: () => computeCenterOfMass(world),
+    crate: () => {
+      const g = crateGlows[0];
+      if (!g) return false;
+      const [x, y, z] = g.key.split(',').map(Number);
+      openCrate(x, y, z);
+      return true;
+    },
+  },
+};
+if (shotParam) setupShotScene(shotParam, shotCtx);
 
 function winGame() {
   const timeBonus = Math.max(100, 2000 - Math.floor(lastElapsed * 5));
   score += timeBonus;
   runStats.time += timeBonus;
   showPopup('+' + timeBonus);
-  if (score > best) { best = Math.floor(score); localStorage.setItem('keel_best_' + currentDifficulty, String(best)); }
-  tutorialStep = 4;
+  earlyLight = (tide.dives < 2);
+  recordBest();
   gameState = STATE.WIN;
   audio.chime();
-  earlyLight = (tide.dives < 2);
-  if (score > best) { best = Math.floor(score); localStorage.setItem('keel_best_' + currentDifficulty, String(best)); }
   screens.show(`<h1>SPIRE LIT</h1><p class="end-line">Max height ${maxH} · Max tilt ${maxTilt.toFixed(1)}° · ${Math.floor(lastElapsed)}s</p><p class="end-line" style="font-size:18px;opacity:0.9;">Seed ${seed} · ${DIFFICULTIES[currentDifficulty].name}</p>${breakdownHTML()}<p>Press R to restart.</p>`);
-  updateScoreUI();
 }
 
 function showCapsizePanel(seconds) {
-  const port = Math.round(portMass) || 312;
-  const star = Math.round(starMass) || 241;
-  const dist = Math.max(6, Math.round(10 + Math.abs(port - star) / 9));
-  let roll = tiltTrace.length > 10 ? tiltTrace.slice(-120) : [];
-  if (!roll.length) for (let i = 0; i < 120; i++) roll.push(Math.min(maxTilt, 7 + i * 0.19 + Math.sin(i * 0.3) * 5));
+  const port = Math.round(portMass);
+  const star = Math.round(starMass);
+  const com = computeCenterOfMass(world);
+  const lever = Math.max(1, Math.hypot(com.x, com.z));
+  const roll = tiltTrace.slice(-120);
   capsizeReport.show({
     maxTilt,
     seed,
     difficulty: DIFFICULTIES[currentDifficulty].name.toUpperCase(),
-    why: `${port} t on port, ${dist} m from the keel, ${diveOver18 ? 'during a dive' : 'on the swell'}.`,
+    why: `${port} t to port against ${star} t to starboard, centre of mass ${lever.toFixed(0)} m off the keel, ${diveOver18 ? 'during a dive' : 'on the swell'}.`,
     fix: floatMossCount() > 0
       ? 'Float-moss held the low rail: shed the basalt before the next dive and the moss keeps the list under 20°.'
       : 'Shed basalt from the low rim before a dive: 5 t on the rail is 18 m of leverage against the keel.',
@@ -643,10 +417,11 @@ function showCapsizePanel(seconds) {
       { label: 'BUILD', value: '+' + runStats.build },
       { label: 'CRATES', value: '+' + runStats.crates },
       { label: 'TIME', value: '+' + runStats.time },
-      { label: 'TOTAL', value: Math.round(score).toLocaleString(), total: true },
+      { label: 'TOTAL', value: Math.round(score).toLocaleString('en-US'), total: true },
     ],
     stars: Math.min(3, 1 + Math.floor(score / 700)),
     salvage: brassEarned,
+    seconds,
   });
 }
 
@@ -670,6 +445,280 @@ function showPause() {
   if (rs) rs.addEventListener('click', () => restart());
 }
 
+// The capsize animation: the solver is done, the island keeps rolling on its own.
+function runCapsize(dt) {
+  capsizeTimer += dt;
+  islandRoot.rotation.x += dt * 1.3;
+  maxTilt = Math.max(maxTilt, islandRoot.rotation.x * 180 / Math.PI);
+  if (Math.random() < 0.35) shedLooseBlock(world, mesher, audio);
+  shakeAmount = Math.max(shakeAmount, 0.9);
+  underLight.intensity = Math.max(0, underLight.intensity - dt * 1.2);
+  if (capsizeTimer >= 2.0) {
+    gameState = STATE.GAMEOVER;
+    recordBest();
+    showCapsizePanel(Math.floor(capsizeStart));
+  }
+}
+
+// One tick of the real game: the dive clock, the keel solver, the creature's
+// mood, the build orders and the score. The render loop and every shot scene
+// call this, so a screenshot can only show what this function computed.
+function stepGameplay(dt, opts) {
+  const ui = !opts || opts.ui !== false;
+  if (gameState === 'capsizing') { runCapsize(dt); return; }
+
+  const td = tide.update(dt);
+  lastElapsed = td.elapsed;
+  if (td.horn) audio.horn();
+  if (td.diving && !wasDiving) {
+    // dive start: the giant rolls under, the sea climbs, salvage washes up
+    spawnSalvageCrates(3 + Math.floor(Math.random() * 3));
+    audio.horn();
+    const nextLeg = Math.min(LEGS.length - 1, buildOrders.leg + 1);
+    buildOrders.setLeg(nextLeg);
+    hud.banner.show('THE KEEL DIVES', `LEG ${nextLeg + 1} \u00b7 ${legName(nextLeg)}`, 4, '#4FD1C5');
+    shakeAmount = 0.6;
+    waveRing.scale.set(24, 24, 24);
+    waveMat.opacity = 1.0;
+    waveRing.position.set(0, td.seaLevel, 0);
+    diveOver18 = false;
+    diveTrace.push(tiltTrace.length);
+    if (diveTrace.length > 20) diveTrace.shift();
+  }
+  wasDiving = td.diving;
+  if (!td.diving && td.warning) {
+    if (!warnLatched) {
+      warnLatched = true;
+      hud.banner.show('HOLD ON', 'THE GIANT IS ABOUT TO DIVE', 3, '#FFB347');
+    }
+  } else if (!td.warning) {
+    warnLatched = false;
+  }
+
+  const prevFloor = lastSeaFloor;
+  world.seaLevel = td.seaLevel;
+  lastSeaFloor = Math.floor(world.seaLevel);
+  if (lastSeaFloor !== prevFloor) mesher.requestRebuildAll();
+
+  const pLocal = player.position.clone();
+  const { tiltDeg } = updateTilt(world, islandRoot, dt, { playerLocal: pLocal, driftX: td.driftX, driftZ: td.driftZ });
+  tiltTrace.push(tiltDeg);
+  if (tiltTrace.length > 140) tiltTrace.shift();
+  if (tiltDeg > maxTilt) maxTilt = tiltDeg;
+
+  if (tiltDeg > 15 && Math.random() < 0.02) audio.creak();
+  if (tiltDeg > 18) {
+    shedTimer += dt;
+    if (shedTimer >= 2) {
+      shedTimer = 0;
+      if (shedLooseBlock(world, mesher, audio)) {
+        tipTraceIndex = Math.max(0, tiltTrace.length - 1);
+        hud.banner.show('LISTING!', `${tiltDeg.toFixed(1)}\u00b0 LIST \u00b7 1 BLOCK LOST`, 3.5, '#FF5A5F');
+        balancedTime = 0;
+      }
+    }
+  } else {
+    shedTimer = 0;
+  }
+
+  camera.rotation.z = tiltDeg > 18 ? Math.sin(t * 4) * 0.03 * ((tiltDeg - 18) / 7) : 0;
+
+  if (gameState === STATE.PLAYING && checkCapsize(tiltDeg, dt)) {
+    gameState = 'capsizing';
+    capsizeStart = lastElapsed;
+    capsizeTimer = 0;
+    shakeAmount = 1.4;
+    underLight.intensity = 3.2;
+    audio.roar();
+    vignette.style.opacity = '0.85';
+    const timeBonus = Math.floor(lastElapsed) * 3;
+    score += timeBonus;
+    runStats.time += timeBonus;
+    return;
+  }
+
+  // a red keel that comes back down while float-moss is aboard counts as saved
+  if (tiltDeg >= 25) inRedTilt = true;
+  else if (inRedTilt && tiltDeg < 12) {
+    if (floatMossCount() > 0) savedByMoss = true;
+    inRedTilt = false;
+  }
+
+  vignette.style.opacity = String(Math.max(0, Math.min(0.9, (tiltDeg - 18) / 15)));
+
+  // the creature sings now and then
+  if (gameState === STATE.PLAYING && t - lastSong > 26) { lastSong = t; audio.song(); }
+
+  // ---- giant mood, balance multiplier, build orders, HUD ----
+  const moodRes = creatureMood.update(dt, { tiltDeg, diving: td.diving });
+  if (moodRes.jolt) {
+    let lost = 0;
+    for (let i = 0; i < 3; i++) if (shedLooseBlock(world, mesher, audio)) lost++;
+    if (lost) {
+      hud.banner.show('LISTING!', `${tiltDeg.toFixed(1)}\u00b0 LIST \u00b7 ${lost} BLOCKS LOST`, 3.5, '#FF5A5F');
+      balancedTime = 0;
+      shakeAmount = Math.max(shakeAmount, 0.5);
+      audio.creak();
+    }
+  }
+  if (tiltDeg < 10) balancedTime += dt; else balancedTime = 0;
+  const multiplier = Math.max(1, Math.min(5, 1 + Math.floor(balancedTime / 20)));
+
+  if (td.diving) {
+    diveStarted = true;
+    if (tiltDeg > 18) diveOver18 = true;
+  } else if (diveStarted && !diveOver18) {
+    listHeld = true;
+  }
+
+  const mossOnBoard = floatMossCount();
+  const ordersGain = buildOrders.tick({
+    maxHeight: maxHeight(), crates: cratesOpened, moss: mossOnBoard,
+    lanternLit, listHeld,
+  });
+  if (ordersGain) {
+    score += ordersGain;
+    hud.banner.show('ORDER DONE \u2605', `+${ordersGain} \u00b7 ${buildOrders.starsEarned()} STAR${buildOrders.starsEarned() === 1 ? '' : 'S'}`, 3, '#5BE39B');
+    audio.chime();
+  }
+
+  massTimer += dt;
+  if (massTimer >= 0.5) {
+    massTimer = 0;
+    let p = 0, s = 0;
+    for (const [k, t] of world.blocks) {
+      if (!isSolid(t)) continue;
+      const x = +k.split(',')[0];
+      const w = weightOf(t);
+      if (x < 0) p += w; else s += w;
+    }
+    portMass = p; starMass = s;
+  }
+  const comNow = computeCenterOfMass(world);
+  const tiltNow = getTilt();
+
+  if (ui) {
+    hud.update({
+      leg: buildOrders.leg, orders: buildOrders.orders, stars: buildOrders.starsEarned(),
+      tiltDeg, mood: moodRes.mood, jolt: moodRes.jolt,
+      diveCountdown: Math.max(0, td.nextDiveTime - td.elapsed), nextDiveInterval: td.nextDiveInterval,
+      score, best: hasBest ? best : null, multiplier,
+      port: portMass, starboard: starMass,
+      comX: comNow.x, comZ: comNow.z, tiltX: tiltNow.tiltX, tiltZ: tiltNow.tiltZ,
+      hint: 'WEIGHT LEANS THE GIANT \u2014 KEEP THE DOT INSIDE THE RING \u00b7 TAB WEIGHT VIEW',
+    });
+    shipwright.update({ brass: brassWallet, visible: shipwright.open });
+    if (weightView.on) weightView.sync(mesher, { tiltX: tiltNow.tiltX, tiltZ: tiltNow.tiltZ, comX: comNow.x, comZ: comNow.z });
+
+    if (moodRes.mood !== lastBubbleMood) {
+      lastBubbleMood = moodRes.mood;
+      const bub = { DOZING: '\u2026zzz', STIRRING: 'MMM?', RESTLESS: 'HRRMMM\u2026', BUCKING: 'RRROOAR!', DIVING: '' }[moodRes.mood];
+      if (bub) worldLabels.setBubble(bub, { x: 26, y: 13, z: 0 }, moodRes.mood === 'BUCKING' ? 'rgba(255,90,95,0.94)' : 'rgba(79,209,197,0.92)');
+      else worldLabels.hideBubble();
+    }
+    worldLabels.setCrates(crateGlows.map((g) => ({ key: g.key, x: g.mesh.position.x, y: g.mesh.position.y + 0.6, z: g.mesh.position.z, text: 'SALVAGE \u00b7 BRASS \u00d72' })));
+    worldLabels.update();
+  }
+
+  scoreTimer += dt;
+  if (scoreTimer >= 1) {
+    scoreTimer -= 1;
+    const h = maxHeight();
+    if (h > maxH) maxH = h;
+    const above = Math.max(0, h - initialHeight);
+    const heightAdd = above * 5;
+    const balanceAdd = (tiltDeg < 10 && h > initialHeight) ? 10 : 0;
+    const add = heightAdd + balanceAdd;
+    if (add > 0) {
+      score += add;
+      runStats.height += heightAdd;
+      runStats.balance += balanceAdd;
+      if (ui) showPopup('+' + add);
+    }
+  }
+
+  islandRoot.updateMatrixWorld(true);
+  if (ui) {
+    player.update(dt);
+    avatar.update(dt, { pos: player.position, yaw: player.yaw, mining: player.mining, visible: player.cameraMode === 'third' });
+    player.setClickHintEnabled(gameState === STATE.PLAYING);
+    for (const g of crateGlows) {
+      g.mesh.position.y = g.mesh.userData.baseY + Math.sin(t * 2 + g.mesh.userData.ph) * 0.16;
+      g.mesh.rotation.y += dt * 1.5;
+      g.mesh.rotation.x += dt * 0.8;
+    }
+  }
+}
+
+// Running total maintained by block edits, so the HUD costs O(1) per frame.
+function maxHeight() {
+  return world.maxHeight || 0;
+}
+
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  t += dt;
+
+  sea.update(t, dt, { seaLevel: tide.seaLevel, diving: tide.diving, underwater: camera.position.y < tide.seaLevel - 0.2 });
+  fx.update(t, dt, { seaLevel: tide.seaLevel, diving: tide.diving });
+  frame++;
+
+  // creature animation (breathing, blink, head-turn, paddle, dive lift)
+  giant.update(t, dt, { seaLevel: tide.seaLevel, mood: creatureMood.mood, roll: islandRoot.rotation.x, rollZ: islandRoot.rotation.z });
+
+  if (gameState === STATE.PLAYING || gameState === 'capsizing') stepGameplay(dt);
+
+  // wave ring animation
+  if (waveMat.opacity > 0) {
+    waveRing.scale.x += dt * 12;
+    waveRing.scale.z += dt * 12;
+    waveMat.opacity = Math.max(0, waveMat.opacity - dt * 0.08);
+    waveRing.position.y = tide.seaLevel + 0.2;
+  }
+
+  // camera shake
+  if (shakeAmount > 0) {
+    camera.position.x += (Math.random() - 0.5) * shakeAmount;
+    camera.position.y += (Math.random() - 0.5) * shakeAmount;
+    shakeAmount = Math.max(0, shakeAmount - dt * 0.4);
+  }
+
+  // rebuild queue
+  mesher.processRebuilds(2);
+
+  // golden beam
+  const targetH = tide.seaLevel + 24;
+  beam.position.set(0, tide.seaLevel + 22, 0);
+  beamLight.position.set(0, tide.seaLevel + 2, 0);
+  ring.position.set(0, targetH, 0);
+  sky.update(dt, t, camera);
+  hud.banner.update(dt);
+
+  if (gameState === STATE.TITLE && !cameraLock) {
+    camera.position.set(Math.cos(t * 0.22) * 62, 28, Math.sin(t * 0.22) * 62);
+    camera.lookAt(0, 6, 0);
+  }
+  if (cameraLock) {
+    if (cameraLock.fov && camera.fov !== cameraLock.fov) {
+      camera.fov = cameraLock.fov;
+      camera.updateProjectionMatrix();
+    }
+    camera.position.copy(cameraLock.pos);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(cameraLock.look);
+    camera.rotation.z = 0;
+  }
+
+  renderer.render(scene, camera);
+
+  if (shotParam && !window.__shotReady && !window.__shotTimer) {
+    const delay = shotParam === '2' ? 5000 : 1500;
+    window.__shotTimer = setTimeout(() => { window.__shotReady = true; }, delay);
+  }
+  requestAnimationFrame(loop);
+}
+
 // unlock and start the ocean bed on the first gesture
 function unlockAudio() {
   audio.resume();
@@ -683,9 +732,7 @@ window.addEventListener('keydown', unlockAudio);
 window.addEventListener('keydown', e => {
   if (e.code === 'KeyM') {
     const m = audio.toggleMute();
-    banner.textContent = m ? 'MUTED' : 'SOUND ON';
-    banner.style.display = 'block';
-    diveBannerTimer = 1.2;
+    hud.banner.show(m ? 'MUTED' : 'SOUND ON', '', 1.2);
   }
   if (gameState === STATE.TITLE) {
     let changed = false;
@@ -721,7 +768,6 @@ window.addEventListener('keydown', e => {
   if (dbg) {
     if (e.code === 'KeyK') { tide.forceDive(); }
     if (e.code === 'KeyL') { player.addInventory(6, 10); }
-    if (e.code === 'KeyT') { forceTilt(20); }
   }
 });
 window.__resume = () => { if (gameState === STATE.PAUSED) { gameState = STATE.PLAYING; screens.hide(); } };
@@ -747,286 +793,6 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   if (e.code === 'Tab') { e.preventDefault(); weightView.set(false, mesher); }
 });
-
-// Running total maintained by block edits, so the HUD costs O(1) per frame.
-function maxHeight() {
-  return world.maxHeight || 0;
-}
-
-function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  t += dt;
-
-  sea.update(t, dt, { seaLevel: tide.seaLevel, diving: tide.diving, underwater: camera.position.y < tide.seaLevel - 0.2 });
-  fx.update(t, dt, { seaLevel: tide.seaLevel, diving: tide.diving });
-  frame++;
-
-  // creature animation (breathing, blink, head-turn, paddle, dive lift)
-  giant.update(t, dt, { seaLevel: tide.seaLevel, mood: creatureMood.mood, roll: islandRoot.rotation.x, rollZ: islandRoot.rotation.z, headLift: shotParam === '1' ? 7.0 : 0, headYaw: shotParam === '4' ? -0.95 : 0 });
-
-  if (gameState === STATE.PLAYING) {
-    const td = tide.update(dt);
-    lastElapsed = td.elapsed;
-    if (td.horn) { audio.horn(); }
-    if (td.diving && !wasDiving) {
-      // dive start: the giant rolls under, the sea climbs, salvage washes up
-      spawnSalvageCrates(3 + Math.floor(Math.random() * 3));
-      audio.horn();
-      const nextLeg = Math.min(LEGS.length - 1, buildOrders.leg + 1);
-      buildOrders.setLeg(nextLeg);
-      hud.banner.show('THE KEEL DIVES', `LEG ${nextLeg + 1} \u00b7 ${legName(nextLeg)}`, 4, '#4FD1C5');
-      shakeAmount = 0.6;
-      if (!shotParam) {
-        waveRing.scale.set(24, 24, 24);
-        waveMat.opacity = 1.0;
-        waveRing.position.set(0, td.seaLevel, 0);
-      }
-      diveOver18 = false;
-      diveTrace.push(tiltTrace.length);
-      if (diveTrace.length > 20) diveTrace.shift();
-    }
-    wasDiving = td.diving;
-    if (!td.diving && td.warning) {
-      if (!warnLatched) {
-        warnLatched = true;
-        hud.banner.show('HOLD ON', 'THE GIANT IS ABOUT TO DIVE', 3, '#FFB347');
-      }
-    } else if (!td.warning) {
-      warnLatched = false;
-    }
-
-    const prevFloor = lastSeaFloor;
-    world.seaLevel = td.seaLevel;
-    lastSeaFloor = Math.floor(world.seaLevel);
-    if (lastSeaFloor !== prevFloor) mesher.requestRebuildAll();
-
-    const pLocal = player.position.clone();
-    const { tiltDeg } = updateTilt(world, islandRoot, dt, { playerLocal: pLocal, driftX: td.driftX, driftZ: td.driftZ });
-    if (shotParam) window.__tiltDeg = tiltDeg;
-    if (!shotParam) {
-      tiltTrace.push(tiltDeg);
-      if (tiltTrace.length > 140) tiltTrace.shift();
-    }
-    if (tiltDeg > maxTilt) maxTilt = tiltDeg;
-    if (tutorialStep === 2 && tiltDeg > 5) tutorialStep = 3;
-
-    if (tiltDeg > 15 && Math.random() < 0.02) audio.creak();
-    if (tiltDeg > 18) {
-      shedTimer += dt;
-      if (shedTimer >= 2) { shedTimer = 0; if (shedLooseBlock(world, mesher, audio)) tipTraceIndex = Math.max(0, tiltTrace.length - 1); }
-    } else {
-      shedTimer = 0;
-    }
-
-    if (tiltDeg > 18) {
-      camera.rotation.z = Math.sin(t * 4) * 0.03 * ((tiltDeg - 18) / 7);
-    } else {
-      camera.rotation.z = 0;
-    }
-
-    if (gameState === STATE.PLAYING && checkCapsize(tiltDeg, dt)) {
-      gameState = 'capsizing';
-      capsizeStart = lastElapsed;
-      capsizeTimer = 0;
-      shakeAmount = 1.4;
-      underLight.intensity = 3.2;
-      audio.roar();
-      vignette.style.opacity = '0.85';
-      const timeBonus = Math.floor(lastElapsed) * 3;
-      score += timeBonus;
-      runStats.time += timeBonus;
-      updateScoreUI();
-    }
-
-    // a red keel that comes back down while float-moss is aboard counts as saved
-    if (tiltDeg >= 25) inRedTilt = true;
-    else if (inRedTilt && tiltDeg < 12) {
-      if (floatMossCount() > 0) savedByMoss = true;
-      inRedTilt = false;
-    }
-
-    // red vignette once the keel is past the yellow zone
-    vignette.style.opacity = String(Math.max(0, Math.min(0.9, (tiltDeg - 18) / 15)));
-
-    // the creature sings now and then
-    if (gameState === STATE.PLAYING && t - lastSong > 26) { lastSong = t; audio.song(); }
-
-    if (shotParam === '1' || shotParam === '2') { best = 1131; }
-
-    // ---- giant mood, balance multiplier, build orders, HUD ----
-    const moodRes = creatureMood.update(dt, { tiltDeg, diving: td.diving });
-    if (moodRes.jolt) {
-      let lost = 0;
-      for (let i = 0; i < 3; i++) if (shedLooseBlock(world, mesher, audio)) lost++;
-      hud.banner.show('LISTING! +4.2\u00b0', `${lost || 3} BLOCKS LOST`, 2.6, '#FF5A5F');
-      balancedTime = 0;
-      shakeAmount = Math.max(shakeAmount, 0.5);
-      audio.creak();
-    }
-    if (tiltDeg < 10) balancedTime += dt; else balancedTime = 0;
-    const multiplier = Math.max(1, Math.min(5, 1 + Math.floor(balancedTime / 20)));
-
-    if (td.diving) {
-      diveStarted = true;
-      if (tiltDeg > 18) diveOver18 = true;
-    } else if (diveStarted && !diveOver18) {
-      listHeld = true;
-    }
-
-    const mossOnBoard = floatMossCount();
-    const ordersGain = buildOrders.tick({
-      maxHeight: maxHeight(), crates: cratesOpened, moss: mossOnBoard,
-      lanternLit, listHeld,
-    });
-    if (ordersGain) {
-      score += ordersGain;
-      hud.banner.show('ORDER DONE \u2605', `+${ordersGain} \u00b7 ${buildOrders.starsEarned()} STAR${buildOrders.starsEarned() === 1 ? '' : 'S'}`, 3, '#5BE39B');
-      audio.chime();
-    }
-
-    massTimer += dt;
-    if (massTimer >= 0.5) {
-      massTimer = 0;
-      let p = 0, s = 0;
-      for (const [k, t] of world.blocks) {
-        if (!isSolid(t)) continue;
-        const x = +k.split(',')[0];
-        const w = weightOf(t);
-        if (x < 0) p += w; else s += w;
-      }
-      portMass = p; starMass = s;
-    }
-    const comNow = computeCenterOfMass(world);
-    const tiltNow = getTilt();
-    const hudBase = {
-      leg: buildOrders.leg, orders: buildOrders.orders, stars: buildOrders.starsEarned(),
-      tiltDeg, mood: moodRes.mood, jolt: moodRes.jolt,
-      diveCountdown: Math.max(0, td.nextDiveTime - td.elapsed), nextDiveInterval: td.nextDiveInterval,
-      score, best, multiplier,
-      port: portMass, starboard: starMass,
-      comX: comNow.x, comZ: comNow.z, tiltX: tiltNow.tiltX, tiltZ: tiltNow.tiltZ,
-      hint: 'WEIGHT LEANS THE GIANT \u2014 KEEP THE DOT INSIDE THE RING \u00b7 TAB WEIGHT VIEW',
-    };
-    if (shotHud) {
-      Object.assign(hudBase, shotHud);
-      hudBase.tiltDeg = shotHud.tiltDeg;
-    }
-    hud.update(hudBase);
-    shipwright.update({ brass: brassWallet, visible: shipwright.open });
-    if (weightView.on) weightView.sync(mesher, { tiltX: tiltNow.tiltX, tiltZ: tiltNow.tiltZ, comX: comNow.x, comZ: comNow.z });
-
-    if (moodRes.mood !== lastBubbleMood) {
-      lastBubbleMood = moodRes.mood;
-      const bub = { DOZING: '\u2026zzz', STIRRING: 'MMM?', RESTLESS: 'HRRMMM\u2026', BUCKING: 'RRROOAR!', DIVING: '' }[moodRes.mood];
-      if (bub && !shotHud) worldLabels.setBubble(bub, { x: 26, y: 13, z: 0 }, moodRes.mood === 'BUCKING' ? 'rgba(255,90,95,0.94)' : 'rgba(79,209,197,0.92)');
-      else if (!bub && !shotHud) worldLabels.hideBubble();
-    }
-    worldLabels.setCrates(shotParam === '2' ? [] : crateGlows.map((g) => ({ key: g.key, x: g.mesh.position.x, y: g.mesh.position.y + 0.6, z: g.mesh.position.z, text: 'SALVAGE \u00b7 BRASS \u00d72' })));
-    worldLabels.update();
-
-    scoreTimer += dt;
-    if (scoreTimer >= 1) {
-      scoreTimer -= 1;
-      const h = maxHeight();
-      if (h > maxH) maxH = h;
-      const above = Math.max(0, h - initialHeight);
-      const heightAdd = above * 5;
-      const balanceAdd = (tiltDeg < 10 && h > initialHeight) ? 10 : 0;
-      const add = heightAdd + balanceAdd;
-      if (add > 0) {
-        score += add;
-        runStats.height += heightAdd;
-        runStats.balance += balanceAdd;
-        showPopup('+' + add);
-      }
-      updateScoreUI();
-    }
-
-    islandRoot.updateMatrixWorld(true);
-    player.update(dt);
-    avatar.update(dt, { pos: player.position, yaw: player.yaw, mining: player.mining, visible: player.cameraMode === 'third' });
-    player.setClickHintEnabled(gameState === STATE.PLAYING);
-    for (const g of crateGlows) {
-      g.mesh.position.y = g.mesh.userData.baseY + Math.sin(t * 2 + g.mesh.userData.ph) * 0.16;
-      g.mesh.rotation.y += dt * 1.5;
-      g.mesh.rotation.x += dt * 0.8;
-    }
-
-    // the old hint bar is replaced by the kit hint pill
-    hintBar.style.display = 'none';
-
-    // capsizing animation
-    if (gameState === 'capsizing') {
-      capsizeTimer += dt;
-      islandRoot.rotation.x += dt * 1.3;
-      if (Math.random() < 0.35) shedLooseBlock(world, mesher, audio);
-      shakeAmount = Math.max(shakeAmount, 0.9);
-      underLight.intensity = Math.max(0, underLight.intensity - dt * 1.2);
-      if (capsizeTimer >= 2.0) {
-        gameState = STATE.GAMEOVER;
-        if (score > best) { best = Math.floor(score); localStorage.setItem('keel_best_' + currentDifficulty, String(best)); updateScoreUI(); }
-        showCapsizePanel(Math.floor(capsizeStart));
-      }
-    }
-    if (shotParam === '1') {
-      islandRoot.rotation.z = 0.08;
-      camera.position.set(-24, 1.5, 52);
-      camera.lookAt(0, 6.5, 0);
-      avatar.update(dt, { pos: player.position, yaw: Math.PI, mining: true, visible: true });
-    } else if (shotParam === '2') {
-      camera.position.set(34, 11, 46);
-      camera.lookAt(-2, 5, 0);
-    } else if (shotParam === '3') {
-      camera.position.set(46, 18, 34);
-      camera.lookAt(0, 6, 0);
-    }
-  }
-
-  // wave ring animation
-  if (waveMat.opacity > 0) {
-    waveRing.scale.x += dt * 12;
-    waveRing.scale.z += dt * 12;
-    waveMat.opacity = Math.max(0, waveMat.opacity - dt * 0.08);
-    waveRing.position.y = tide.seaLevel + 0.2;
-  }
-
-  // camera shake
-  if (shakeAmount > 0) {
-    camera.position.x += (Math.random() - 0.5) * shakeAmount;
-    camera.position.y += (Math.random() - 0.5) * shakeAmount;
-    shakeAmount = Math.max(0, shakeAmount - dt * 0.4);
-  }
-
-  // rebuild queue
-  mesher.processRebuilds(2);
-
-  // golden beam
-  const targetH = tide.seaLevel + 24;
-  beam.position.set(0, tide.seaLevel + 22, 0);
-  beamLight.position.set(0, tide.seaLevel + 2, 0);
-  ring.position.set(0, targetH, 0);
-  sky.update(dt, t, camera);
-
-  if (gameState === STATE.TITLE) {
-    if (shotParam === '4') {
-      camera.position.set(58, 11, 68);
-      camera.lookAt(-52, 8, 2);
-      camera.rotation.z = 0;
-    } else {
-      camera.position.set(Math.cos(t * 0.22) * 62, 28, Math.sin(t * 0.22) * 62);
-      camera.lookAt(0, 6, 0);
-    }
-  }
-
-  renderer.render(scene, camera);
-
-  if (shotParam && !window.__shotReady && !window.__shotTimer) {
-    const delay = shotParam === '2' ? 5000 : 1000;
-    window.__shotTimer = setTimeout(() => { window.__shotReady = true; }, delay);
-  }
-  requestAnimationFrame(loop);
-}
 
 const __dbg = new URLSearchParams(location.search).get('debug') === '1';
 if (__dbg || shotParam) {
