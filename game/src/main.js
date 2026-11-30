@@ -435,7 +435,7 @@ if (shotParam) {
   }
   if (shotParam === '1') {
     screens.hide();
-    forceTilt(22);
+    forceTilt(-22);
     placeCrateAt(26, 10);
     placeCrateAt(24, 14);
     player.showGhost('+2.8\u00b0', '#e74c3c');
@@ -452,12 +452,12 @@ if (shotParam) {
     vignette.style.opacity = '0.85';
     // loose blocks sliding off the low edge
     const debris = new THREE.Group();
-    const pal2 = [0x2a2a32, 0x7a7670, 0x7a5230, 0xd8c088, 0xb8860b];
+    const pal2 = [0xd8c088, 0xff6b6b, 0xb8860b, 0x7a7670, 0x6a4a2a, 0x2a2a32];
     for (let i = 0; i < 6; i++) {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: pal2[i % pal2.length], roughness: 0.9 }));
-      m.scale.setScalar(1.25);
-      m.position.set(18 - i * 2, 2 + (i % 3), -16 + i * 2);
-      m.rotation.set(i * 0.6, i * 1.1, i * 0.3);
+      m.scale.setScalar(1.5);
+      m.position.set(21 - i * 2.2, 3.1 - i * 0.45, 13 - i * 1.1);
+      m.rotation.set(i * 0.6, i * 1.1, i * 0.4);
       m.castShadow = true;
       debris.add(m);
     }
@@ -465,7 +465,7 @@ if (shotParam) {
     // white splashes
     for (let i = 0; i < 6; i++) {
       const sp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.15, 1.6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 }));
-      sp.position.set(16 - i * 2, -1.5, -18 + i * 2);
+      sp.position.set(22 - i * 2, 0.4, 14 - i * 1.5);
       scene.add(sp);
     }
     camera.position.set(44, 12, 28);
