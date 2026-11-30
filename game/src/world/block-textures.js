@@ -38,7 +38,8 @@ const MOSS = ['#6fbf3a', '#7fcb44', '#63b234', '#87d14a'];
 const SAND = ['#dcc78e', '#d2bb80', '#e6d5a2', '#c9b076'];
 const BRASS = ['#b8860b', '#d4a017', '#9a7308', '#e8be4e', '#7a5c06'];
 const CORAL = ['#e05a5a', '#f07a72', '#c94040', '#ff9c94', '#a83030'];
-const LEAF = ['#2f8f6f', '#3fa07f', '#247055', '#4fb890', '#1c5a44'];
+const LEAF = ['#4E9A3A', '#5EA83C', '#7FBF4A', '#6DB043', '#8FCB55'];
+const LEAF_TIP = ['#d9c451', '#e8d878', '#c4ae3e'];
 const FLOAT = ['#9ffee0', '#6fe8c0', '#c8fff0', '#4fc9a8', '#e6fff8'];
 const CRATE = ['#c08a2e', '#d9a441', '#a9741f', '#eac76a', '#8a5c14'];
 
@@ -204,15 +205,22 @@ function paintCoral(ctx, ox, top, rnd) {
 }
 
 function paintLeaves(ctx, ox, top, rnd) {
-  noiseFill(ctx, ox, ['#1f5c46', '#247055'], rnd);
-  for (let i = 0; i < 16; i++) {
-    const x = Math.floor(rnd() * 13), y = Math.floor(rnd() * 13);
-    const r = 2 + Math.floor(rnd() * 2);
-    for (let dy = 0; dy < r; dy++)
-      for (let dx = 0; dx < r; dx++)
-        if (rnd() < 0.8) dot(ctx, ox, x + dx, y + dy, LEAF[Math.floor(rnd() * LEAF.length)]);
+  noiseFill(ctx, ox, ['#2f6b2c', '#3a7d33'], rnd);
+  // leaf clumps: each a small block with a darker midrib and a lit edge, so the
+  // canopy reads as leaves at 768 px instead of a dark green cube
+  for (let i = 0; i < 18; i++) {
+    const x = Math.floor(rnd() * 12), y = Math.floor(rnd() * 12);
+    const w = 2 + Math.floor(rnd() * 3), h = 1 + Math.floor(rnd() * 2);
+    const lit = LEAF[Math.floor(rnd() * LEAF.length)];
+    for (let dy = 0; dy < h; dy++)
+      for (let dx = 0; dx < w; dx++)
+        dot(ctx, ox, x + dx, y + dy, rnd() < 0.85 ? lit : LEAF[Math.floor(rnd() * LEAF.length)]);
+    for (let dx = 0; dx < w; dx++) dot(ctx, ox, x + dx, y + 1, '#2b5f27');
+    dot(ctx, ox, x + w, y, LEAF_TIP[Math.floor(rnd() * LEAF_TIP.length)]);
   }
-  speckle(ctx, ox, ['#4fb890', '#1c5a44'], rnd, 10);
+  speckle(ctx, ox, ['#8FCB55', '#2b5f27'], rnd, 12);
+  // golden tips where the low sun catches the top of the canopy
+  for (let i = 0; i < 7; i++) dot(ctx, ox, Math.floor(rnd() * 16), Math.floor(rnd() * 3), LEAF_TIP[Math.floor(rnd() * LEAF_TIP.length)]);
 }
 
 function paintFloatMoss(ctx, ox, top, rnd) {

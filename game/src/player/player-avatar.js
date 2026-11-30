@@ -7,12 +7,13 @@ export function createAvatar({ parent }) {
   const group = new THREE.Group();
   group.name = 'keeper';
 
-  const coat = new THREE.MeshStandardMaterial({ color: 0x7a5533, roughness: 0.9, emissive: 0x1e1409 });
-  const coatDark = new THREE.MeshStandardMaterial({ color: 0x4a3220, roughness: 0.95 });
+  const coat = new THREE.MeshStandardMaterial({ color: 0xb0783f, roughness: 0.9, emissive: 0x2a1c0c });
+  const coatDark = new THREE.MeshStandardMaterial({ color: 0x6b4526, roughness: 0.95 });
+  const sash = new THREE.MeshStandardMaterial({ color: 0xf2e6c6, roughness: 0.85, emissive: 0x3a3226, emissiveIntensity: 0.5 });
   const skin = new THREE.MeshStandardMaterial({ color: 0xe0b088, roughness: 0.8 });
   const boot = new THREE.MeshStandardMaterial({ color: 0x2a2320, roughness: 0.95 });
   const brass = new THREE.MeshStandardMaterial({ color: 0xc8951e, roughness: 0.45, metalness: 0.4, emissive: 0x3a2600, emissiveIntensity: 0.6 });
-  const hood = new THREE.MeshStandardMaterial({ color: 0xd8a23c, roughness: 0.85 });
+  const hood = new THREE.MeshStandardMaterial({ color: 0xf0aa3c, roughness: 0.85, emissive: 0x3a2606, emissiveIntensity: 0.4 });
 
   // legs (pivot at hip so they can swing)
   const legL = new THREE.Group(); legL.position.set(-0.16, 0.62, 0);
@@ -47,8 +48,13 @@ export function createAvatar({ parent }) {
   const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.2), coatDark);
   pack.position.set(0, 1.02, -0.3);
   group.add(pack);
+  // a pale sash across the chest, so the keeper separates from the island at 768 px
+  const sashMesh = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.14, 0.42), sash);
+  sashMesh.position.set(0, 1.06, 0.01);
+  sashMesh.rotation.z = 0.22;
+  group.add(sashMesh);
   // soft warm fill so the keeper never silhouettes into a black blob at dusk
-  const fill = new THREE.PointLight(0xffd9a0, 1.3, 3.6, 2);
+  const fill = new THREE.PointLight(0xffd9a0, 1.9, 4.4, 2);
   fill.position.set(0, 1.15, -0.28);
   group.add(fill);
 
@@ -79,7 +85,7 @@ export function createAvatar({ parent }) {
   }));
   lanternGlow.scale.setScalar(1.5);
   lantern.add(lanternGlow);
-  const lanternLight = new THREE.PointLight(0xffc46a, 3.2, 10, 2);
+  const lanternLight = new THREE.PointLight(0xffc46a, 5.0, 12, 2);
   lantern.add(lanternLight);
   armL.add(lantern);
   group.add(armL);

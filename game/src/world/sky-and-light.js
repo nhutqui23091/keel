@@ -144,11 +144,12 @@ export function createSkyAndLight(scene, renderer) {
   scene.add(key);
   scene.add(key.target);
 
-  const fill = new THREE.HemisphereLight(0x9cc4dc, 0x23464e, 1.25);
+  const fill = new THREE.HemisphereLight(0xa9cfe0, 0x2f5a5c, 1.55);
   scene.add(fill);
 
-  // soft warm fill from the camera side so the island is not a black backlit lump
-  const front = new THREE.DirectionalLight(0xffcf9e, 1.05);
+  // soft warm fill from the camera side so the island is not a black backlit lump,
+  // and enough of it to hold detail in the shadow side at golden hour
+  const front = new THREE.DirectionalLight(0xffc48c, 1.35);
   front.position.set(-40, 34, 90);
   scene.add(front);
 
@@ -156,8 +157,13 @@ export function createSkyAndLight(scene, renderer) {
   rim.position.set(-70, 30, 90);
   scene.add(rim);
 
+  // gold rim light from the sun side, grazing the island top and the leaves
+  const sunRim = new THREE.DirectionalLight(0xffc27a, 0.7);
+  sunRim.position.copy(SUN_DIR).multiplyScalar(90).add(new THREE.Vector3(0, 26, 0));
+  scene.add(sunRim);
+
   // warm bounce from the water back onto the island's underside
-  const bounce = new THREE.DirectionalLight(0xff9e5e, 0.32);
+  const bounce = new THREE.DirectionalLight(0xff9e5e, 0.5);
   bounce.position.set(10, -40, -30);
   scene.add(bounce);
 

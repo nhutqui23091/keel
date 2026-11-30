@@ -140,7 +140,7 @@ function coverScene(ctx) {
   tumblingBlocks(ctx);
   // the aim is in world space: the solver has already rolled the island, so the
   // keeper's local y reads much lower once islandRoot's tilt is applied
-  ctx.setCamera(new THREE.Vector3(-52, 8.5, 40), new THREE.Vector3(-14, 4.5, 8), 50);
+  ctx.setCamera(new THREE.Vector3(-46, 5, 41), new THREE.Vector3(-22, 5.5, 8), 50);
   return { ghostEl: ghost };
 }
 

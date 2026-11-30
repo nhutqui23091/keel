@@ -325,7 +325,7 @@ export function createGiant({ scene }) {
     head.rotation.x = nod;
     // the neck holds the skull clear of the swell: the leviathan carries its
     // head high even when the island is heeled hard over
-    head.position.y = 3.4 + diveT * 0.9 + (opts.headLift || 0) + Math.sin(t * 0.6) * 0.12;
+    head.position.y = 5.6 + diveT * 0.9 + (opts.headLift || 0) + Math.sin(t * 0.6) * 0.12;
     head.position.z = SHELL_R - 2 + diveT * 0.15;
     jaw.rotation.x = 0.06 + Math.max(0, Math.sin(t * 0.5)) * 0.05 + (mood === 'DIVING' ? 0.1 : 0);
 
