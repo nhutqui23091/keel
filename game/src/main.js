@@ -433,6 +433,10 @@ player.spawnAt(spawnEdge, spawnH + 3, 0, Math.PI / 4);
 
 function renderTitle() {
   titleScreen.show({ seed: selectedSeed, best: hasBest ? best : null, difficulty: selectedDifficulty });
+  // keep the in-game HUD, hotbar and goal ring out from under the title screen
+  hud.root.style.display = 'none';
+  player.setUiVisible(false);
+  ring.visible = false;
   titleScreen.el.querySelectorAll('[data-diff]').forEach((chip) => {
     const on = chip.dataset.diff === selectedDifficulty;
     chip.style.background = on ? '#FFC857' : 'rgba(0,0,0,0.35)';
@@ -452,6 +456,8 @@ function startGame() {
   titleScreen.hide();
   screens.hide();
   hud.root.style.display = 'block';
+  player.setUiVisible(true);
+  ring.visible = true;
   gameState = STATE.PLAYING;
   audio.resume();
   audio.ambience();
