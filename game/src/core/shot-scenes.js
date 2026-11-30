@@ -256,9 +256,11 @@ function capsizeScene(ctx) {
   if (ctx.clearWave) ctx.clearWave();
   if (ctx.hideGoalRing) ctx.hideGoalRing();
   if (ctx.hideSalvage) ctx.hideSalvage();
+  // the leviathan turns its head round to look at what it has lost
+  if (ctx.giant) ctx.giant.group.rotation.y = 0.85;
   mesher.buildAll();
 
-  ctx.setCamera(new THREE.Vector3(-14, 20, 58), new THREE.Vector3(0, 9, 0), 52);
+  ctx.setCamera(new THREE.Vector3(-56, 18, 44), new THREE.Vector3(-4, 6, 0), 50);
 }
 
 /** Load the port rim until the solver reads targetDeg, waiting for the spring to settle. */
