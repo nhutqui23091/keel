@@ -525,8 +525,8 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
 
   const wallProbe = new THREE.Vector3();
   function touchingWall() {
-    for (const dx of [-1, 1]) for (const dz of [-1, 1]) {
-      wallProbe.set(position.x + dx * (HX + 0.2), position.y, position.z + dz * (HZ + 0.2));
+    for (const dx of [-1, 1]) for (const dz of [-1, 1]) for (const dy of [-0.5, 0, 1.4, 2.8]) {
+      wallProbe.set(position.x + dx * (HX + 0.2), position.y + dy, position.z + dz * (HZ + 0.2));
       if (collides(wallProbe)) return true;
     }
     return false;
