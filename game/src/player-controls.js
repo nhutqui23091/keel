@@ -588,9 +588,10 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       hideCrack();
     }
 
-    // ghost preview of tilt change if placed
-    const id = HOTBAR_BLOCKS[selectedSlot];
-    if (inventory[selectedSlot] > 0 && hit && id) {
+    // ghost preview of tilt change if placed (skipped while a shot locks the ghost)
+    if (!ghostLocked) {
+      const id = HOTBAR_BLOCKS[selectedSlot];
+      if (inventory[selectedSlot] > 0 && hit && id) {
       const px = hit.x + hit.normal.x;
       const py = hit.y + hit.normal.y;
       const pz = hit.z + hit.normal.z;
@@ -602,6 +603,7 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
       ghost.style.color = delta < 0 ? '#2ecc71' : '#e74c3c';
     } else {
       ghost.style.display = 'none';
+    }
     }
   }
 
@@ -632,7 +634,9 @@ export function createPlayerControls({ camera, canvas, world, islandRoot, mesher
     ghost.style.display = 'none';
     mineRing.style.display = 'none';
   }
+  let ghostLocked = false;
   function showGhost(text, color) {
+    ghostLocked = true;
     ghost.style.display = 'block';
     ghost.style.font = '700 26px monospace';
     ghost.style.background = 'rgba(8,16,28,0.72)';

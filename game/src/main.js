@@ -379,60 +379,11 @@ if (shotParam) {
   }
   if (shotParam === '1') {
     screens.hide();
-    // foreground sea rock, kept out of the tilted island group so it stays level for the mined-block beat
-    const prop = new THREE.Group();
-    const TILES = 24;
-    const shotCube = (type, x, y, z) => {
-      const geo = new THREE.BoxGeometry(1, 1, 1);
-      const uv = geo.attributes.uv;
-      for (let i = 0; i < uv.count; i++) {
-        const face = i >> 2;
-        const tile = (face === 2 || face === 3) ? type * 2 : type * 2 + 1;
-        const u0 = tile / TILES, u1 = (tile + 1) / TILES;
-        uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), uv.getY(i));
-      }
-      uv.needsUpdate = true;
-      const cols = new Float32Array(uv.count * 3).fill(1);
-      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      const m = new THREE.Mesh(geo, mesher.material);
-      m.position.set(x + 0.5, y + 0.5, z + 0.5);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      return m;
-    };
-    for (let y = -1; y <= 1; y++) {
-      for (let x = 34; x <= 35; x++) {
-        for (let z = 26; z <= 27; z++) prop.add(shotCube(BLOCK.STONE, x, y, z));
-      }
-    }
-    for (let x = 34; x <= 35; x++) {
-      for (let z = 26; z <= 27; z++) prop.add(shotCube(BLOCK.MOSS, x, 2, z));
-    }
-    // crack marks on the face turned toward the camera
-    const crackMat = new THREE.MeshBasicMaterial({ color: 0x0a0806 });
-    for (const [dy, dz, len, rot] of [[0.08, -0.12, 0.62, 0.45], [-0.16, 0.14, 0.52, -0.8], [0.3, 0.22, 0.36, 0.15], [-0.32, -0.22, 0.34, 1.15], [0.0, 0.0, 0.7, 2.0]]) {
-      const mk = new THREE.Mesh(new THREE.BoxGeometry(0.06, len, 0.05), crackMat);
-      mk.position.set(35.04, 3.0 + dy, 27.5 + dz);
-      mk.rotation.x = rot;
-      prop.add(mk);
-    }
-    // frozen chips spraying off the broken block
-    const chipCols = colorsOf(BLOCK.STONE).concat(colorsOf(BLOCK.MOSS));
-    for (let i = 0; i < 14; i++) {
-      const s = 0.1 + (i % 3) * 0.045;
-      const chip = new THREE.Mesh(
-        new THREE.BoxGeometry(s, s, s),
-        new THREE.MeshBasicMaterial({ color: chipCols[i % chipCols.length] }),
-      );
-      chip.position.set(35.1 + (i % 4) * 0.2, 3.1 + (i % 5) * 0.3, 27.05 + (i % 3) * 0.36);
-      chip.rotation.set(i, i * 0.7, i * 0.3);
-      prop.add(chip);
-    }
-    scene.add(prop);
+    
     placeCrateAt(16, 10);
     placeCrateAt(10, 15);
     placeCrateAt(21, 3);
-    player.showGhost('-1.2\u00b0', '#2ecc71');
+    player.showGhost('+2.8\u00b0', '#e74c3c');
     camera.position.set(48, 4, 32);
     camera.lookAt(8, 8, 0);
     gameState = STATE.PLAYING;
@@ -440,7 +391,8 @@ if (shotParam) {
   }
   if (shotParam === '2') {
     screens.hide();
-    forceTilt(15);
+    forceTilt(26);
+    vignette.style.opacity = '0.85';
     camera.position.set(52, 34, 26);
     camera.lookAt(-2, 4, 0);
     gameState = STATE.PLAYING;

@@ -105,7 +105,7 @@ export function createHud() {
       seaVal.textContent = Number(seaLevel).toFixed(1);
       const maxH = targetHeight || (seaLevel + 24);
       const toBeam = Math.max(0, Math.round(maxH - height));
-      spireVal.textContent = `${Math.max(0, Math.round(height))} / ${maxH}`;
+      spireVal.textContent = `${Math.max(0, Math.round(height))} / ${Math.round(maxH)}`;
       if (score !== undefined) scoreVal.textContent = Math.floor(score);
       if (best !== undefined) bestVal.textContent = 'BEST ' + best;
       // dive pressure line
