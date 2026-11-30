@@ -108,14 +108,53 @@ function loadPortRim(ctx, targetDeg) {
 
 // ---- the four scenes -------------------------------------------------------
 function coverScene(ctx) {
-  const { player, world, worldLabels, mesher, tide } = ctx;
+  const { player, world, worldLabels, mesher } = ctx;
+
+  // BEST has to be a record a real voyage earned. Play one out to its capsize so
+  // the game writes the best score the way it always does, then reload into the
+  // cover: the HUD then shows a previous run to beat instead of a dash.
+  if (!sessionStorage.getItem('keel_cover_best')) {
+    sessionStorage.setItem('keel_cover_best', '1');
+    ctx.play();
+    player.setUiVisible(false);
+    player.hideGhost();
+    player.addInventory(0, 160);
+    player.addInventory(1, 40);
+    const bh = world.heights.get('0,0') || 8;
+    for (let y = bh; y < bh + 18; y++) ctx.sim.place(0, y, 0, 1);
+    tick(ctx, 6);
+    for (let i = 0; i < 4; i++) ctx.sim.crate();
+    tick(ctx, 4);
+    loadPortRimTo(ctx, 36);
+    let g = 60 * 25;
+    while (ctx.gameState() !== 'gameover' && g-- > 0) ctx.sim.tick(TICK, { ui: false });
+    location.href = location.pathname + '?shot=1';
+    return;
+  }
+
   ctx.play();
   player.setUiVisible(true);
   player.toggleCamera();
+  if (ctx.hideGoalRing) ctx.hideGoalRing();
+  if (ctx.hideSalvage) ctx.hideSalvage();
 
-  // the voyage clock advances for real before the rim is loaded
-  tick(ctx, 96);
-  player.addInventory(0, 48);
+  // the voyage so far, all of it played: a spire for the first build order
+  player.addInventory(0, 160);
+  player.addInventory(1, 40);
+  const h = world.heights.get('0,0') || 8;
+  for (let y = h; y < h + 18; y++) ctx.sim.place(0, y, 0, 1);
+
+  // then sail two real dives (legs 1 and 2), hauling every crate they wash up so
+  // the second order is done by the time the camera parks
+  let guard = 60 * 460;
+  let opened = 0;
+  let beat = 0;
+  while (guard-- > 0) {
+    ctx.sim.tick(TICK, { ui: false });
+    beat++;
+    if (beat % 30 === 0 && opened < 8 && ctx.sim.crate()) opened++;
+    if (ctx.tide.dives >= 2 && opened >= 4) break;
+  }
 
   // keeper stands on the low port edge, inboard of the ghost block
   const kx = -19, kz = 17;
@@ -137,10 +176,15 @@ function coverScene(ctx) {
   const ghost = ghostBlock(ctx, gx, gy, gz);
   worldLabels.setBubble('HRRMMM\u2026', { x: -26, y: 11, z: 14 });
 
+  // the skull turns to face the island at three-quarter view, eye to the lens
+  if (ctx.giant && ctx.giant.setHeadYaw) ctx.giant.setHeadYaw(-0.75);
   tumblingBlocks(ctx);
+  // let the last banner expire so the still is the voyage, not a toast
+  tick(ctx, 5.5);
+  mesher.buildAll();
   // the aim is in world space: the solver has already rolled the island, so the
   // keeper's local y reads much lower once islandRoot's tilt is applied
-  ctx.setCamera(new THREE.Vector3(-46, 5, 41), new THREE.Vector3(-22, 5.5, 8), 50);
+  ctx.setCamera(new THREE.Vector3(-54, 13, 34), new THREE.Vector3(-14, 5.5, 2), 56);
   return { ghostEl: ghost };
 }
 
@@ -161,7 +205,8 @@ function weightScene(ctx) {
   mesher.buildAll();
 
   ctx.weightView.set(true, mesher, ctx.weightInfo());
-  ctx.setCamera(new THREE.Vector3(-44, 3.5, 30), new THREE.Vector3(0, 1.5, 0), 62);
+  if (ctx.hideSalvage) ctx.hideSalvage();
+  ctx.setCamera(new THREE.Vector3(-42, 16, 36), new THREE.Vector3(0, 3, 0), 58);
 }
 
 function capsizeScene(ctx) {
@@ -196,6 +241,12 @@ function capsizeScene(ctx) {
 
   // overload the port side during the dive: heel her first, then keep loading
   // while the swell is up, so the roll and the capsize happen in the water
+  // a second real dive before the overload, so the chart shows both swell bumps
+  guard = 60 * 160;
+  while (ctx.tide.dives < 2 && guard-- > 0) sim.tick(TICK, { ui: false });
+  for (let i = 0; i < 3; i++) sim.crate();
+  tick(ctx, 8);
+
   loadPortRimTo(ctx, 29);
   if (ctx.tide.forceDive) ctx.tide.forceDive();
   tick(ctx, 1.0);
@@ -203,9 +254,11 @@ function capsizeScene(ctx) {
   guard = 60 * 12;
   while (ctx.gameState() !== 'gameover' && guard-- > 0) sim.tick(TICK, { ui: false });
   if (ctx.clearWave) ctx.clearWave();
+  if (ctx.hideGoalRing) ctx.hideGoalRing();
+  if (ctx.hideSalvage) ctx.hideSalvage();
   mesher.buildAll();
 
-  ctx.setCamera(new THREE.Vector3(46, 18, 34), new THREE.Vector3(0, 6, 0), 66);
+  ctx.setCamera(new THREE.Vector3(-14, 20, 58), new THREE.Vector3(0, 9, 0), 52);
 }
 
 /** Load the port rim until the solver reads targetDeg, waiting for the spring to settle. */
@@ -227,6 +280,8 @@ function titleScene(ctx) {
   hud.root.style.display = 'none';
   hud.hint.hide();
   hud.banner.hide();
+  if (ctx.hideGoalRing) ctx.hideGoalRing();
+  if (ctx.hideSalvage) ctx.hideSalvage();
   ctx.showTitle();
   titleScreen.show({ seed: ctx.seed, best: ctx.best(), difficulty: ctx.difficulty });
   ctx.setCamera(new THREE.Vector3(58, 11, 68), new THREE.Vector3(-52, 8, 2), 60);

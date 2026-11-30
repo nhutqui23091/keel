@@ -16,7 +16,7 @@ import { createCreatureMood } from './creature/creature-mood.js';
 import { LEGS, legName } from './campaign/voyage-route.js';
 import { createBuildOrders } from './campaign/build-orders.js';
 import { createShipwright } from './campaign/shipwright.js';
-import { createCapsizeReport } from './ui/capsize-report.js';
+import { createCapsizeReport, gradeFor, starsFor } from './ui/capsize-report.js';
 import { createWeightView } from './ui/weight-view.js';
 import { BLOCK, BLOCKS, isSolid, weightOf } from './world/block-types.js';
 import { generateIsland } from './world/world-gen.js';
@@ -156,10 +156,10 @@ function updateWeightOverlay() {
   weightArrow.setDirection(dir.clone().normalize());
   weightArrow.setLength(len, Math.max(2, len * 0.2), Math.max(1.2, len * 0.1));
   weightLabel.textContent = `LEVER ${len.toFixed(0)} m`;
-  placeAtScreen(weightLabel, info.load.loadX, 20, info.load.loadZ);
+  placeAtScreen(weightLabel, info.load.loadX * 0.5, 20, info.load.loadZ * 0.5);
   info.top.forEach((c, i) => {
     weightChips[i].textContent = `${Math.round(c.w).toLocaleString('en-US')} t`;
-    placeAtScreen(weightChips[i], c.x + 0.5, c.y + 2.2, c.z + 0.5);
+    placeAtScreen(weightChips[i], c.x + 0.5, c.y + 1.2, c.z + 0.5);
   });
   for (let i = info.top.length; i < 3; i++) weightChips[i].style.display = 'none';
 }
@@ -278,6 +278,8 @@ function recordBest() {
 }
 
 function showPopup(text) {
+  // a screenshot must not catch the "+1" / "+CRATE" toasts mid-flight
+  if (shotParam) return;
   const p = document.createElement('div');
   p.textContent = text;
   p.style.cssText = 'position:fixed;right:12px;top:80px;color:#7fff7f;font:16px monospace;text-shadow:0 1px 2px #000;z-index:7;pointer-events:none;';
@@ -435,6 +437,8 @@ let traceClock = 0;
 let tipTraceIndex = -1;
 let portMass = 0;
 let starMass = 0;
+let heightAwarded = 0;
+let salvageHidden = false;
 let peakLoad = null;
 let peakLoadDive = false;
 let simFrozen = false;
@@ -455,6 +459,8 @@ const shotCtx = {
   showTitle: () => { gameState = STATE.TITLE; renderTitle(); },
   setCamera: (pos, look, fov) => { cameraLock = { pos, look, fov }; },
   weightInfo,
+  hideGoalRing: () => { ring.visible = false; ringMat.opacity = 0; },
+  hideSalvage: () => { salvageHidden = true; },
   // a dive's foam ring is a one-second effect; a still of the aftermath should
   // not carry the ring it was drawn with
   clearWave: () => { waveMat.opacity = 0; waveRing.visible = false; },
@@ -463,6 +469,7 @@ const shotCtx = {
   freeze: () => {
     stepGameplay(0.008);
     simFrozen = true;
+    worldLabels.setCrates([]);
   },
   sim: {
     tick: (dt, opts) => stepGameplay(dt, opts),
@@ -500,6 +507,7 @@ function showCapsizePanel(seconds) {
   const heavyLoad = pk.side === 'PORT' ? pk.port : pk.star;
   const heavyLever = Math.max(1, pk.side === 'PORT' ? pk.portLever : pk.starLever);
   const lever = Math.max(1, pk.leverArm);
+  const grade = gradeFor(maxTilt);
   const roll = tiltTrace.slice(-120);
   // markers were recorded against the full trace, so shift them onto the window
   const rollOffset = tiltTrace.length - roll.length;
@@ -522,7 +530,8 @@ function showCapsizePanel(seconds) {
       { label: 'TIME', value: '+' + fmt(runStats.time) },
       { label: 'TOTAL', value: Math.round(score).toLocaleString('en-US'), total: true },
     ],
-    stars: Math.min(3, 1 + Math.floor(score / 700)),
+    grade,
+    stars: starsFor(grade),
     salvage: brassEarned,
     seconds,
   });
@@ -609,10 +618,10 @@ function stepGameplay(dt, opts) {
   // the chart wants the shape of the whole run, not the last two seconds: sample
   // four times a second and always keep the live frame as the last sample
   traceClock += dt;
-  if (traceClock >= 0.25) {
+  if (traceClock >= 1.0) {
     traceClock = 0;
     tiltTrace.push(tiltDeg);
-    if (tiltTrace.length > 140) tiltTrace.shift();
+    if (tiltTrace.length > 320) tiltTrace.shift();
   }
   if (tiltDeg > maxTilt) {
     maxTilt = tiltDeg;
@@ -729,7 +738,8 @@ function stepGameplay(dt, opts) {
       if (bub) worldLabels.setBubble(bub, { x: 26, y: 13, z: 0 }, moodRes.mood === 'BUCKING' ? 'rgba(255,90,95,0.94)' : 'rgba(79,209,197,0.92)');
       else worldLabels.hideBubble();
     }
-    worldLabels.setCrates(crateGlows.map((g) => ({ key: g.key, x: g.mesh.position.x, y: g.mesh.position.y + 0.6, z: g.mesh.position.z, text: 'SALVAGE \u00b7 BRASS \u00d72' })));
+    // the weight view is a full-island data view: salvage tags would sit on top of it
+    worldLabels.setCrates((weightView.on || salvageHidden) ? [] : crateGlows.map((g) => ({ key: g.key, x: g.mesh.position.x, y: g.mesh.position.y + 0.6, z: g.mesh.position.z, text: 'SALVAGE \u00b7 BRASS \u00d72' })));
     worldLabels.update();
   }
 
@@ -739,8 +749,11 @@ function stepGameplay(dt, opts) {
     const h = maxHeight();
     if (h > maxH) maxH = h;
     const above = Math.max(0, h - initialHeight);
-    const heightAdd = above * 5;
-    const balanceAdd = (tiltDeg < 10 && h > initialHeight) ? 10 : 0;
+    // pay for each metre of new height once, when it is built; paying the whole
+    // height again every second turned +80 m of spire into a +7,205 row
+    const heightAdd = Math.max(0, above - heightAwarded) * 5;
+    if (above > heightAwarded) heightAwarded = above;
+    const balanceAdd = (tiltDeg < 10 && h > initialHeight) ? 1 : 0;
     const add = heightAdd + balanceAdd;
     if (add > 0) {
       score += add;

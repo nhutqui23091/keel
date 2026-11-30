@@ -79,7 +79,7 @@ function shellFoam() {
     const r1 = SHELL_R + 1.8 + 1.5 * Math.sin(a * 9 + 0.7) + 0.9 * Math.sin(a * 15 + 2.3);
     pos.push(Math.cos(a) * r0, 0, Math.sin(a) * r0);
     pos.push(Math.cos(a) * r1, 0, Math.sin(a) * r1);
-    alpha.push(0.72, 0.0);
+    alpha.push(0.34, 0.0);
   }
   for (let i = 0; i < N; i++) {
     const b = i * 2;
@@ -128,7 +128,8 @@ export function createGiant({ scene }) {
   const scuteTex = shellTexture();
   bellyMat.map = scuteTex;
   bellyMat.needsUpdate = true;
-  const shellMat = new THREE.MeshStandardMaterial({ map: scuteTex, color: 0xbfe0d0, roughness: 0.9, emissive: 0x0d2a22, emissiveIntensity: 0.25 });
+  // the shell is dark jade: scutes, barnacles and moss read against the sea
+  const shellMat = new THREE.MeshStandardMaterial({ map: scuteTex, color: 0x2f6b52, roughness: 0.9, emissive: 0x0a2019, emissiveIntensity: 0.22 });
 
   // ---- shell: a low dome sunk under the waves, the lip just breaking --------
   const domeGeo = new THREE.SphereGeometry(SHELL_R, 44, 18, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -313,6 +314,8 @@ export function createGiant({ scene }) {
   }
   updateBoxes();
 
+  // a scene can aim the skull without touching the rest of the creature
+  let headYawBias = 0;
   const mouthBase = mouthLine.material.color.clone();
   const flipperSink = { L: 0, R: 0 };
   let blinkT = Math.random() * 3;
@@ -324,7 +327,7 @@ export function createGiant({ scene }) {
 
     const nod = Math.sin(t * 0.4) * 0.12;
     const turn = Math.sin(t * 0.23) * 0.22 + (mood === 'BUCKING' ? Math.sin(t * 7) * 0.05 : 0);
-    head.rotation.y = turn + 0.95 + (opts.headYaw || 0);
+    head.rotation.y = turn + 0.95 + headYawBias + (opts.headYaw || 0);
     head.rotation.x = nod;
     // the neck holds the skull clear of the swell: the leviathan carries its
     // head high even when the island is heeled hard over
@@ -381,7 +384,10 @@ export function createGiant({ scene }) {
   }
 
   scene.add(group);
-  return { group, boxes, update, updateBoxes, flipperSink, flippers: [flipperL, flipperR] };
+  return {
+    group, boxes, update, updateBoxes, flipperSink, flippers: [flipperL, flipperR],
+    setHeadYaw(v) { headYawBias = v; },
+  };
 }
 
 export default createGiant;

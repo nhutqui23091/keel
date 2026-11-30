@@ -2,12 +2,20 @@
 // keel rolled, the fix, the list-angle replay chart, score rows and actions.
 const GRADE_COLOR = { S: '#4FD1C5', A: '#9BDB58', B: '#FFC857', C: '#FF9B4A', D: '#FF5A5F' };
 
-function gradeFor(maxTilt) {
+export function gradeFor(maxTilt) {
   if (maxTilt < 20) return 'S';
   if (maxTilt < 28) return 'A';
   if (maxTilt < 40) return 'B';
   if (maxTilt < 50) return 'C';
   return 'D';
+}
+
+// Stars are the grade, in gold: one rule for the card, so a D can never show
+// three stars and an S can never show one.
+export function starsFor(grade) {
+  if (grade === 'S' || grade === 'A') return 3;
+  if (grade === 'B') return 2;
+  return 1;
 }
 
 function starsSVG(n) {
