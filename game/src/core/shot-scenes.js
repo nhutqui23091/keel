@@ -137,6 +137,8 @@ function coverScene(ctx) {
   player.toggleCamera();
   if (ctx.hideGoalRing) ctx.hideGoalRing();
   if (ctx.hideSalvage) ctx.hideSalvage();
+  // the still is the voyage after the swell, not the swell itself
+  if (ctx.clearWave) ctx.clearWave();
 
   // the voyage so far, all of it played: a spire for the first build order
   player.addInventory(0, 160);
@@ -155,6 +157,8 @@ function coverScene(ctx) {
     if (beat % 30 === 0 && opened < 8 && ctx.sim.crate()) opened++;
     if (ctx.tide.dives >= 2 && opened >= 4) break;
   }
+
+  if (ctx.clearWave) ctx.clearWave();
 
   // keeper stands on the low port edge, inboard of the ghost block
   const kx = -19, kz = 17;
@@ -284,6 +288,7 @@ function titleScene(ctx) {
   hud.banner.hide();
   if (ctx.hideGoalRing) ctx.hideGoalRing();
   if (ctx.hideSalvage) ctx.hideSalvage();
+  if (ctx.clearWave) ctx.clearWave();
   ctx.showTitle();
   titleScreen.show({ seed: ctx.seed, best: ctx.best(), difficulty: ctx.difficulty });
   ctx.setCamera(new THREE.Vector3(58, 11, 68), new THREE.Vector3(-52, 8, 2), 60);

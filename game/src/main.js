@@ -205,11 +205,32 @@ islandRoot.add(underLight);
 ring.rotation.x = Math.PI / 2;
 scene.add(ring);
 
-// wave ring for dives
-const waveGeo = new THREE.TorusGeometry(1, 0.05, 8, 128);
-const waveMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0 });
-const waveRing = new THREE.Mesh(waveGeo, waveMat);
-waveRing.rotation.x = Math.PI / 2;
+// a dive throws one soft foam ring: feathered edges, never brighter than the
+// sun glint, and gone within a couple of seconds
+function foamRingTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0.00, 'rgba(232,246,241,0)');
+  g.addColorStop(0.42, 'rgba(232,246,241,0)');
+  g.addColorStop(0.62, 'rgba(236,248,244,0.30)');
+  g.addColorStop(0.78, 'rgba(240,251,247,0.62)');
+  g.addColorStop(0.90, 'rgba(226,242,237,0.24)');
+  g.addColorStop(1.00, 'rgba(214,234,229,0)');
+  x.fillStyle = g;
+  x.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const waveMat = new THREE.MeshBasicMaterial({
+  map: foamRingTexture(), color: 0xeef7f3, transparent: true, opacity: 0.0,
+  depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide,
+});
+const waveRing = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), waveMat);
+waveRing.rotation.x = -Math.PI / 2;
+waveRing.renderOrder = 2;
 scene.add(waveRing);
 
 // creature: the voxel giant that carries the island (shell dome, head, flippers, tail)
@@ -369,7 +390,7 @@ const player = createPlayerControls({
     const p = islandRoot.localToWorld(player.position.clone());
     waveRing.position.set(p.x, tide.seaLevel + 0.2, p.z);
     waveRing.scale.set(2, 2, 2);
-    waveMat.opacity = 0.9;
+    waveMat.opacity = 0.3;
   },
   onMine: (type, mx, my, mz) => {
     audio.tock();
@@ -591,8 +612,8 @@ function stepGameplay(dt, opts) {
     buildOrders.setLeg(nextLeg);
     hud.banner.show('THE KEEL DIVES', `LEG ${nextLeg + 1} \u00b7 ${legName(nextLeg)}`, 4, '#4FD1C5');
     shakeAmount = 0.6;
-    waveRing.scale.set(24, 24, 24);
-    waveMat.opacity = 1.0;
+    waveRing.scale.set(15, 15, 15);
+    waveMat.opacity = 0.34;
     waveRing.position.set(0, td.seaLevel, 0);
     diveOver18 = false;
     diveTrace.push(tiltTrace.length);
@@ -797,9 +818,9 @@ function loop(now) {
 
   // wave ring animation
   if (waveMat.opacity > 0) {
-    waveRing.scale.x += dt * 12;
-    waveRing.scale.z += dt * 12;
-    waveMat.opacity = Math.max(0, waveMat.opacity - dt * 0.08);
+    waveRing.scale.x += dt * 9;
+    waveRing.scale.y += dt * 9;
+    waveMat.opacity = Math.max(0, waveMat.opacity - dt * 0.18);
     waveRing.position.y = tide.seaLevel + 0.2;
   }
 
