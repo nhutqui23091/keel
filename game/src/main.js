@@ -455,6 +455,9 @@ const shotCtx = {
   showTitle: () => { gameState = STATE.TITLE; renderTitle(); },
   setCamera: (pos, look, fov) => { cameraLock = { pos, look, fov }; },
   weightInfo,
+  // a dive's foam ring is a one-second effect; a still of the aftermath should
+  // not carry the ring it was drawn with
+  clearWave: () => { waveMat.opacity = 0; waveRing.visible = false; },
   // freeze the sim for a still, but push one HUD frame first so the panels show
   // the frozen state rather than the zeroes they held before the scene staged it
   freeze: () => {

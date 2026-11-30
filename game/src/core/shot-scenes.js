@@ -202,6 +202,7 @@ function capsizeScene(ctx) {
   loadPortRimTo(ctx, 38);
   guard = 60 * 12;
   while (ctx.gameState() !== 'gameover' && guard-- > 0) sim.tick(TICK, { ui: false });
+  if (ctx.clearWave) ctx.clearWave();
   mesher.buildAll();
 
   ctx.setCamera(new THREE.Vector3(46, 18, 34), new THREE.Vector3(0, 6, 0), 66);
